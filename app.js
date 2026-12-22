@@ -1,10 +1,14 @@
 // ==========================================
 // STATE & HELPERS
 // ==========================================
+const PRACTICE_STORAGE_KEY = 'dia10_practice_v1';
+
 const state = {
   currentView: 'practice',
   practicePart: 'mcq', // 'mcq' | 'tf' | 'short'
   topicFilter: 'all',
+  retryWrongMode: false,
+  retryIds: [],
   // Practice answers
   mcqAnswers: {},       // { id: 'A' | 'B' | 'C' | 'D' }
   tfAnswers: {},        // { id: { a: true/false, b: ..., c: ..., d: ... } }
@@ -20,6 +24,37 @@ const state = {
   timerInterval: null,
   secondsLeft: 35 * 60
 };
+
+function loadPracticeState() {
+  try {
+    const raw = localStorage.getItem(PRACTICE_STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    state.mcqAnswers = saved.mcqAnswers || {};
+    state.tfAnswers = saved.tfAnswers || {};
+    state.tfRevealed = saved.tfRevealed || {};
+    state.shortInputs = saved.shortInputs || {};
+    state.shortRevealed = saved.shortRevealed || {};
+  } catch (e) {
+    console.warn('Could not load practice state', e);
+  }
+}
+
+function savePracticeState() {
+  try {
+    localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify({
+      mcqAnswers: state.mcqAnswers,
+      tfAnswers: state.tfAnswers,
+      tfRevealed: state.tfRevealed,
+      shortInputs: state.shortInputs,
+      shortRevealed: state.shortRevealed
+    }));
+  } catch (e) {
+    console.warn('Could not save practice state', e);
+  }
+}
+
+loadPracticeState();
 
 function escapeHtml(str) {
   return String(str)
@@ -119,6 +154,8 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 document.querySelectorAll('#practice-subtabs .sub-tab').forEach(tab => {
   tab.addEventListener('click', () => {
     state.practicePart = tab.dataset.part;
+    state.retryWrongMode = false;
+    state.retryIds = [];
     document.querySelectorAll('#practice-subtabs .sub-tab').forEach(t => t.classList.toggle('active', t === tab));
     renderPractice();
   });
@@ -126,10 +163,14 @@ document.querySelectorAll('#practice-subtabs .sub-tab').forEach(tab => {
 
 document.getElementById('topic-filter').addEventListener('change', (e) => {
   state.topicFilter = e.target.value;
+  state.retryWrongMode = false;
+  state.retryIds = [];
   renderPractice();
 });
 
 document.getElementById('btn-reset-practice').addEventListener('click', () => {
+  state.retryWrongMode = false;
+  state.retryIds = [];
   if (state.practicePart === 'mcq') {
     state.mcqAnswers = {};
   } else if (state.practicePart === 'tf') {
@@ -139,6 +180,7 @@ document.getElementById('btn-reset-practice').addEventListener('click', () => {
     state.shortInputs = {};
     state.shortRevealed = {};
   }
+  savePracticeState();
   renderPractice();
 });
 
@@ -147,11 +189,87 @@ function getFilteredList(arr) {
   return arr.filter(q => q.topic === state.topicFilter);
 }
 
+function getWrongIdsForPart(part, respectTopicFilter = true) {
+  if (part === 'mcq') {
+    const list = respectTopicFilter ? getFilteredList(MCQ_QUESTIONS) : MCQ_QUESTIONS;
+    return list.filter(q => state.mcqAnswers[q.id] && state.mcqAnswers[q.id] !== q.answer).map(q => q.id);
+  }
+  if (part === 'tf') {
+    const list = respectTopicFilter ? getFilteredList(TF_QUESTIONS) : TF_QUESTIONS;
+    return list.filter(q => {
+      if (!state.tfRevealed[q.id]) return false;
+      const userAns = state.tfAnswers[q.id] || {};
+      return q.statements.some(st => userAns[st.key] !== st.answer);
+    }).map(q => q.id);
+  }
+  if (part === 'short') {
+    const list = respectTopicFilter ? getFilteredList(SHORT_QUESTIONS) : SHORT_QUESTIONS;
+    return list.filter(q => {
+      if (!state.shortRevealed[q.id]) return false;
+      const userMap = state.shortInputs[q.id] || {};
+      return !q.parts.every(p => checkShortPart(userMap[p.key], p));
+    }).map(q => q.id);
+  }
+  return [];
+}
+
+function startRetryWrongMode(part, ids) {
+  if (!ids || ids.length === 0) return;
+  state.practicePart = part;
+  state.retryWrongMode = true;
+  state.retryIds = [...ids];
+  // Clear old wrong answers so user can redo them fresh
+  ids.forEach(id => {
+    if (part === 'mcq') {
+      delete state.mcqAnswers[id];
+    } else if (part === 'tf') {
+      delete state.tfAnswers[id];
+      delete state.tfRevealed[id];
+    } else if (part === 'short') {
+      delete state.shortInputs[id];
+      delete state.shortRevealed[id];
+    }
+  });
+  savePracticeState();
+  document.querySelectorAll('#practice-subtabs .sub-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.part === part);
+  });
+  renderPractice();
+}
+
+document.getElementById('btn-retry-wrong').addEventListener('click', () => {
+  if (state.retryWrongMode) {
+    state.retryWrongMode = false;
+    state.retryIds = [];
+    renderPractice();
+    return;
+  }
+  const wrongIds = getWrongIdsForPart(state.practicePart, true);
+  if (wrongIds.length === 0) return;
+  startRetryWrongMode(state.practicePart, wrongIds);
+});
+
+function updateRetryButton() {
+  const btn = document.getElementById('btn-retry-wrong');
+  if (!btn) return;
+  if (state.retryWrongMode) {
+    btn.disabled = false;
+    btn.classList.add('active');
+    btn.textContent = `✕ Thoát làm lại (${state.retryIds.length} câu)`;
+  } else {
+    const wrongCount = getWrongIdsForPart(state.practicePart, true).length;
+    btn.classList.remove('active');
+    btn.disabled = wrongCount === 0;
+    btn.textContent = `🔁 Làm lại câu sai (${wrongCount})`;
+  }
+}
+
 function updatePracticeStats() {
   let total = 0, done = 0, correct = 0, wrong = 0;
 
   if (state.practicePart === 'mcq') {
-    const list = getFilteredList(MCQ_QUESTIONS);
+    let list = getFilteredList(MCQ_QUESTIONS);
+    if (state.retryWrongMode) list = list.filter(q => state.retryIds.includes(q.id));
     total = list.length;
     list.forEach(q => {
       const ans = state.mcqAnswers[q.id];
@@ -162,7 +280,8 @@ function updatePracticeStats() {
       }
     });
   } else if (state.practicePart === 'tf') {
-    const list = getFilteredList(TF_QUESTIONS);
+    let list = getFilteredList(TF_QUESTIONS);
+    if (state.retryWrongMode) list = list.filter(q => state.retryIds.includes(q.id));
     total = list.length * 4;
     list.forEach(q => {
       if (state.tfRevealed[q.id]) {
@@ -175,7 +294,8 @@ function updatePracticeStats() {
       }
     });
   } else if (state.practicePart === 'short') {
-    const list = getFilteredList(SHORT_QUESTIONS);
+    let list = getFilteredList(SHORT_QUESTIONS);
+    if (state.retryWrongMode) list = list.filter(q => state.retryIds.includes(q.id));
     total = list.length;
     list.forEach(q => {
       if (state.shortRevealed[q.id]) {
@@ -194,20 +314,39 @@ function updatePracticeStats() {
   document.getElementById('stat-wrong').textContent = wrong;
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
   document.getElementById('practice-progress').style.width = `${pct}%`;
+  updateRetryButton();
 }
 
 function renderPractice() {
   const container = document.getElementById('practice-list');
   container.innerHTML = '';
 
+  if (state.retryWrongMode) {
+    const banner = document.createElement('div');
+    banner.className = 'retry-banner';
+    banner.innerHTML = `
+      <span>🔁 <strong>Chế độ làm lại câu sai:</strong> Đang ôn lại <strong>${state.retryIds.length}</strong> câu bạn đã trả lời chưa đúng.</span>
+      <button class="btn btn-outline" id="btn-exit-retry" style="padding:0.35rem 0.8rem;font-size:0.84rem;">Quay lại tất cả câu hỏi</button>
+    `;
+    container.appendChild(banner);
+    banner.querySelector('#btn-exit-retry').addEventListener('click', () => {
+      state.retryWrongMode = false;
+      state.retryIds = [];
+      renderPractice();
+    });
+  }
+
   if (state.practicePart === 'mcq') {
-    const list = getFilteredList(MCQ_QUESTIONS);
+    let list = getFilteredList(MCQ_QUESTIONS);
+    if (state.retryWrongMode) list = list.filter(q => state.retryIds.includes(q.id));
     list.forEach(q => container.appendChild(buildPracticeMcqCard(q)));
   } else if (state.practicePart === 'tf') {
-    const list = getFilteredList(TF_QUESTIONS);
+    let list = getFilteredList(TF_QUESTIONS);
+    if (state.retryWrongMode) list = list.filter(q => state.retryIds.includes(q.id));
     list.forEach(q => container.appendChild(buildPracticeTfCard(q)));
   } else if (state.practicePart === 'short') {
-    const list = getFilteredList(SHORT_QUESTIONS);
+    let list = getFilteredList(SHORT_QUESTIONS);
+    if (state.retryWrongMode) list = list.filter(q => state.retryIds.includes(q.id));
     list.forEach(q => container.appendChild(buildPracticeShortCard(q)));
   }
 
@@ -261,6 +400,7 @@ function buildPracticeMcqCard(q) {
     card.querySelectorAll('.mcq-opt').forEach(btn => {
       btn.addEventListener('click', () => {
         state.mcqAnswers[q.id] = btn.dataset.letter;
+        savePracticeState();
         const newCard = buildPracticeMcqCard(q);
         card.replaceWith(newCard);
         updatePracticeStats();
@@ -353,6 +493,7 @@ function buildPracticeTfCard(q) {
         if (Object.keys(state.tfAnswers[q.id]).length === q.statements.length) {
           state.tfRevealed[q.id] = true;
         }
+        savePracticeState();
         const newCard = buildPracticeTfCard(q);
         card.replaceWith(newCard);
         updatePracticeStats();
@@ -450,6 +591,7 @@ function buildPracticeShortCard(q) {
 
     checkBtn.addEventListener('click', () => {
       state.shortRevealed[q.id] = true;
+      savePracticeState();
       const newCard = buildPracticeShortCard(q);
       card.replaceWith(newCard);
       updatePracticeStats();

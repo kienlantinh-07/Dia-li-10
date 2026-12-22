@@ -231,6 +231,43 @@ body {
   background: #991b1b;
 }
 
+.btn-warning-outline {
+  background: #fff;
+  color: var(--warning);
+  border-color: #fcd34d;
+}
+
+.btn-warning-outline:hover:not(:disabled) {
+  background: var(--warning-bg);
+  border-color: var(--warning);
+}
+
+.btn-warning-outline.active {
+  background: var(--warning);
+  color: #fff;
+  border-color: var(--warning);
+}
+
+.btn-warning-outline:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.retry-banner {
+  background: var(--warning-bg);
+  border: 1px solid #fcd34d;
+  color: #78350f;
+  padding: 0.75rem 1.15rem;
+  border-radius: 10px;
+  margin-bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+}
+
 /* Stats Bar */
 .stats-bar {
   display: flex;
