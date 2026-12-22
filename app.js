@@ -146,6 +146,8 @@ function switchView(view) {
   document.getElementById('view-matrix').classList.toggle('hidden', view !== 'matrix');
   if (view === 'stats') {
     renderStatsDashboard();
+  } else if (view === 'exam') {
+    renderExamHistory();
   }
 }
 
@@ -666,9 +668,10 @@ function startNewExam() {
   state.examSubmitted = false;
   state.secondsLeft = 35 * 60;
 
-  document.getElementById('exam-start-screen').classList.add('hidden');
+  document.getElementById('exam-home-screen').classList.add('hidden');
   document.getElementById('exam-active-screen').classList.remove('hidden');
   document.getElementById('exam-result-banner').classList.add('hidden');
+  document.getElementById('exam-timer-label').textContent = 'Thời gian còn lại';
   document.getElementById('btn-submit-exam').disabled = false;
 
   renderExam();
@@ -977,6 +980,69 @@ function renderExamNav() {
   panel.innerHTML = html;
 }
 
+const EXAM_HISTORY_KEY = 'dia10_exam_history_v1';
+
+function loadExamHistory() {
+  try {
+    const raw = localStorage.getItem(EXAM_HISTORY_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    console.warn('Could not load exam history', e);
+    return [];
+  }
+}
+
+function saveExamHistoryList(list) {
+  try {
+    localStorage.setItem(EXAM_HISTORY_KEY, JSON.stringify(list));
+  } catch (e) {
+    console.warn('Could not save exam history', e);
+  }
+}
+
+function formatDuration(totalSec) {
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function formatDateTime(ts) {
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} lúc ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function renderExamResultBanner(summary, titleText, subtitleText) {
+  const banner = document.getElementById('exam-result-banner');
+  banner.classList.remove('hidden');
+  banner.innerHTML = `
+    <div class="result-top">
+      <div>
+        <h2 style="color:var(--primary-dark);margin-bottom:0.2rem;">${escapeHtml(titleText)}</h2>
+        <p style="color:var(--text-muted);font-size:0.9rem;">${escapeHtml(subtitleText)}</p>
+      </div>
+      <div class="score-circle">
+        <span class="score-big">${summary.total7.toFixed(2).replace('.', ',')} / 7,0 đ</span>
+        <span class="score-sub">(Quy đổi thang 10: ${summary.total10.toFixed(1).replace('.', ',')} đ)</span>
+      </div>
+    </div>
+    <div class="result-breakdown">
+      <div class="breakdown-item">
+        Phần I: Trắc nghiệm
+        <strong>${summary.mcqCorrect}/12 câu (${summary.mcqScore.toFixed(2).replace('.', ',')}đ)</strong>
+      </div>
+      <div class="breakdown-item">
+        Phần II: Đúng / Sai
+        <strong>${summary.tfCorrect}/8 ý (${summary.tfScore.toFixed(2).replace('.', ',')}đ)</strong>
+      </div>
+      <div class="breakdown-item">
+        Phần III: Trả lời ngắn
+        <strong>${summary.shortFull}/4 câu trọn vẹn (${summary.shortScore.toFixed(2).replace('.', ',')}đ)</strong>
+      </div>
+    </div>
+  `;
+}
+
 function submitExam() {
   if (state.examSubmitted) return;
   if (state.timerInterval) clearInterval(state.timerInterval);
@@ -1012,38 +1078,129 @@ function submitExam() {
 
   const total7 = mcqScore + tfScore + shortScore;
   const total10 = (total7 / 7) * 10;
+  const elapsedSeconds = Math.max(0, 35 * 60 - Math.max(0, state.secondsLeft));
 
-  const banner = document.getElementById('exam-result-banner');
-  banner.classList.remove('hidden');
-  banner.innerHTML = `
-    <div class="result-top">
-      <div>
-        <h2 style="color:var(--primary-dark);margin-bottom:0.2rem;">Kết quả bài thi thử</h2>
-        <p style="color:var(--text-muted);font-size:0.9rem;">Xem lại đáp án và lời giải chi tiết ở bên dưới.</p>
-      </div>
-      <div class="score-circle">
-        <span class="score-big">${total7.toFixed(2).replace('.', ',')} / 7,0 đ</span>
-        <span class="score-sub">(Quy đổi thang 10: ${total10.toFixed(1).replace('.', ',')} đ)</span>
-      </div>
-    </div>
-    <div class="result-breakdown">
-      <div class="breakdown-item">
-        Phần I: Trắc nghiệm
-        <strong>${mcqCorrect}/12 câu (${mcqScore.toFixed(2).replace('.', ',')}đ)</strong>
-      </div>
-      <div class="breakdown-item">
-        Phần II: Đúng / Sai
-        <strong>${tfCorrect}/8 ý (${tfScore.toFixed(2).replace('.', ',')}đ)</strong>
-      </div>
-      <div class="breakdown-item">
-        Phần III: Trả lời ngắn
-        <strong>${shortFull}/4 câu trọn vẹn (${shortScore.toFixed(2).replace('.', ',')}đ)</strong>
-      </div>
-    </div>
-  `;
+  const record = {
+    id: Date.now().toString(),
+    timestamp: Date.now(),
+    elapsedSeconds,
+    total7,
+    total10,
+    mcqCorrect,
+    mcqScore,
+    tfCorrect,
+    tfScore,
+    shortFull,
+    shortScore,
+    mcqIds: state.exam.mcq.map(q => q.id),
+    tfIds: state.exam.tf.map(q => q.id),
+    shortIds: state.exam.short.map(q => q.id),
+    examMcq: JSON.parse(JSON.stringify(state.examMcq)),
+    examTf: JSON.parse(JSON.stringify(state.examTf)),
+    examShort: JSON.parse(JSON.stringify(state.examShort))
+  };
+
+  const history = loadExamHistory();
+  history.unshift(record);
+  saveExamHistoryList(history);
+
+  renderExamResultBanner(
+    record,
+    'Kết quả bài thi thử',
+    `Đã lưu vào lịch sử · Thời gian làm bài: ${formatDuration(elapsedSeconds)} · Xem lại đáp án và lời giải chi tiết ở bên dưới.`
+  );
+
+  renderExam();
+  renderExamHistory();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function reviewExamFromHistory(recordId) {
+  const history = loadExamHistory();
+  const record = history.find(r => r.id === recordId);
+  if (!record) return;
+
+  if (state.timerInterval) clearInterval(state.timerInterval);
+
+  const mcqMap = new Map(MCQ_QUESTIONS.map(q => [q.id, q]));
+  const tfMap = new Map(TF_QUESTIONS.map(q => [q.id, q]));
+  const shortMap = new Map(SHORT_QUESTIONS.map(q => [q.id, q]));
+
+  state.exam = {
+    mcq: record.mcqIds.map(id => mcqMap.get(id)).filter(Boolean),
+    tf: record.tfIds.map(id => tfMap.get(id)).filter(Boolean),
+    short: record.shortIds.map(id => shortMap.get(id)).filter(Boolean)
+  };
+  state.examMcq = JSON.parse(JSON.stringify(record.examMcq || {}));
+  state.examTf = JSON.parse(JSON.stringify(record.examTf || {}));
+  state.examShort = JSON.parse(JSON.stringify(record.examShort || {}));
+  state.examSubmitted = true;
+
+  document.getElementById('exam-home-screen').classList.add('hidden');
+  document.getElementById('exam-active-screen').classList.remove('hidden');
+  document.getElementById('btn-submit-exam').disabled = true;
+  document.getElementById('exam-timer-label').textContent = 'Thời gian đã làm';
+  const timerEl = document.getElementById('exam-timer');
+  timerEl.textContent = formatDuration(record.elapsedSeconds || 0);
+  timerEl.classList.remove('low');
+
+  renderExamResultBanner(
+    record,
+    'Xem lại đề thi đã làm',
+    `Làm bài ngày ${formatDateTime(record.timestamp)} · Thời gian: ${formatDuration(record.elapsedSeconds || 0)}`
+  );
 
   renderExam();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderExamHistory() {
+  const container = document.getElementById('exam-history-list');
+  const clearBtn = document.getElementById('btn-clear-history');
+  if (!container) return;
+
+  const history = loadExamHistory();
+  if (clearBtn) clearBtn.classList.toggle('hidden', history.length === 0);
+
+  if (history.length === 0) {
+    container.innerHTML = `<p style="color:var(--text-muted);font-size:0.9rem;">Chưa có đề thi thử nào được lưu. Hãy bắt đầu làm đề thi thử và nộp bài để lưu lịch sử tại đây.</p>`;
+    return;
+  }
+
+  let html = '<div class="history-list">';
+  history.forEach((rec, i) => {
+    const idxNum = history.length - i;
+    html += `
+      <div class="history-item">
+        <div class="history-meta">
+          <div class="history-title">Đề thi thử #${idxNum} — <span class="history-score">${rec.total7.toFixed(2).replace('.', ',')} / 7,0đ</span> <span style="color:var(--text-muted);font-weight:600;font-size:0.86rem;">(Thang 10: ${rec.total10.toFixed(1).replace('.', ',')}đ)</span></div>
+          <div class="history-sub">
+            📅 ${formatDateTime(rec.timestamp)} · ⏱ ${formatDuration(rec.elapsedSeconds || 0)} ·
+            P.I: ${rec.mcqCorrect}/12 · P.II: ${rec.tfCorrect}/8 ý · P.III: ${rec.shortFull}/4 câu
+          </div>
+        </div>
+        <div class="history-actions">
+          <button class="btn btn-primary btn-review-history" data-id="${rec.id}" style="padding:0.4rem 0.85rem;font-size:0.84rem;">👁️ Xem lại đáp án</button>
+          <button class="btn btn-outline btn-delete-history" data-id="${rec.id}" style="padding:0.4rem 0.65rem;font-size:0.84rem;" title="Xóa đề này">🗑️</button>
+        </div>
+      </div>
+    `;
+  });
+  html += '</div>';
+  container.innerHTML = html;
+
+  container.querySelectorAll('.btn-review-history').forEach(btn => {
+    btn.addEventListener('click', () => reviewExamFromHistory(btn.dataset.id));
+  });
+
+  container.querySelectorAll('.btn-delete-history').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!confirm('Xóa đề thi này khỏi lịch sử?')) return;
+      const updated = loadExamHistory().filter(r => r.id !== btn.dataset.id);
+      saveExamHistoryList(updated);
+      renderExamHistory();
+    });
+  });
 }
 
 document.getElementById('btn-start-exam').addEventListener('click', startNewExam);
@@ -1052,6 +1209,21 @@ document.getElementById('btn-submit-exam').addEventListener('click', () => {
   if (confirm('Bạn có chắc chắn muốn nộp bài và chấm điểm ngay không?')) {
     submitExam();
   }
+});
+document.getElementById('btn-back-exam-history').addEventListener('click', () => {
+  if (!state.examSubmitted && state.exam && !confirm('Bài thi đang làm chưa nộp. Bạn có muốn thoát về màn hình lịch sử không?')) {
+    return;
+  }
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  document.getElementById('exam-active-screen').classList.add('hidden');
+  document.getElementById('exam-home-screen').classList.remove('hidden');
+  renderExamHistory();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+document.getElementById('btn-clear-history').addEventListener('click', () => {
+  if (!confirm('Bạn có chắc chắn muốn xóa toàn bộ lịch sử các đề đã làm?')) return;
+  saveExamHistoryList([]);
+  renderExamHistory();
 });
 
 // ==========================================
@@ -1255,3 +1427,4 @@ function renderStatsDashboard() {
 // INIT
 // ==========================================
 renderPractice();
+renderExamHistory();

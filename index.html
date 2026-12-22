@@ -62,31 +62,41 @@
 
     <!-- VIEW 2: THI THỬ CUỐI KÌ -->
     <section id="view-exam" class="hidden">
-      <div id="exam-start-screen" class="exam-intro">
-        <h2>Đề Thi Thử Cuối Kì I — Địa Lí 10</h2>
-        <p>Đề thi được sinh ngẫu nhiên từ ngân hàng đề cương, bám sát cấu trúc <strong>Ma trận & Bảng đặc tả</strong> (phần Trắc nghiệm 7,0 điểm; bỏ qua phần Tự luận 3,0 điểm).</p>
+      <div id="exam-home-screen">
+        <div id="exam-start-screen" class="exam-intro">
+          <h2>Đề Thi Thử Cuối Kì I — Địa Lí 10</h2>
+          <p>Đề thi được sinh ngẫu nhiên từ ngân hàng đề cương, bám sát cấu trúc <strong>Ma trận & Bảng đặc tả</strong> (phần Trắc nghiệm 7,0 điểm; bỏ qua phần Tự luận 3,0 điểm).</p>
 
-        <div class="exam-spec-grid">
-          <div class="spec-card">
-            <h4>Phần I: Trắc nghiệm</h4>
-            <div class="spec-val">12 câu (3,0 điểm)</div>
-            <div class="spec-sub">9 Nhận biết · 1 Thông hiểu · 2 Vận dụng (0,25đ/câu)</div>
+          <div class="exam-spec-grid">
+            <div class="spec-card">
+              <h4>Phần I: Trắc nghiệm</h4>
+              <div class="spec-val">12 câu (3,0 điểm)</div>
+              <div class="spec-sub">9 Nhận biết · 1 Thông hiểu · 2 Vận dụng (0,25đ/câu)</div>
+            </div>
+            <div class="spec-card">
+              <h4>Phần II: Đúng / Sai</h4>
+              <div class="spec-val">2 câu / 8 ý (2,0 điểm)</div>
+              <div class="spec-sub">Mỗi câu 4 ý a, b, c, d (0,25đ/ý đúng)</div>
+            </div>
+            <div class="spec-card">
+              <h4>Phần III: Trả lời ngắn</h4>
+              <div class="spec-val">4 câu (2,0 điểm)</div>
+              <div class="spec-sub">Tính toán & xử lí số liệu (0,5đ/câu)</div>
+            </div>
           </div>
-          <div class="spec-card">
-            <h4>Phần II: Đúng / Sai</h4>
-            <div class="spec-val">2 câu / 8 ý (2,0 điểm)</div>
-            <div class="spec-sub">Mỗi câu 4 ý a, b, c, d (0,25đ/ý đúng)</div>
-          </div>
-          <div class="spec-card">
-            <h4>Phần III: Trả lời ngắn</h4>
-            <div class="spec-val">4 câu (2,0 điểm)</div>
-            <div class="spec-sub">Tính toán & xử lí số liệu (0,5đ/câu)</div>
-          </div>
+
+          <button id="btn-start-exam" class="btn btn-primary" style="padding: 0.75rem 1.8rem; font-size: 1rem;">
+            ▶ Bắt đầu làm đề thi thử (35 phút)
+          </button>
         </div>
 
-        <button id="btn-start-exam" class="btn btn-primary" style="padding: 0.75rem 1.8rem; font-size: 1rem;">
-          ▶ Bắt đầu làm đề thi thử (35 phút)
-        </button>
+        <div id="exam-history-section" class="matrix-card" style="max-width: 760px; margin: 1.5rem auto 0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem;">
+            <h2 style="margin-bottom:0;">📜 Lịch sử các đề đã làm</h2>
+            <button id="btn-clear-history" class="btn btn-outline hidden" style="padding:0.35rem 0.75rem;font-size:0.82rem;">🗑️ Xóa tất cả</button>
+          </div>
+          <div id="exam-history-list"></div>
+        </div>
       </div>
 
       <div id="exam-active-screen" class="hidden">
@@ -95,13 +105,14 @@
           <div id="exam-questions-container"></div>
           <aside class="exam-sidebar">
             <div class="timer-box">
-              <div class="timer-label">Thời gian còn lại</div>
+              <div class="timer-label" id="exam-timer-label">Thời gian còn lại</div>
               <div class="timer-val" id="exam-timer">35:00</div>
             </div>
             <div id="exam-nav-panel"></div>
             <div style="margin-top: 1.25rem; display: flex; flex-direction: column; gap: 0.5rem;">
               <button id="btn-submit-exam" class="btn btn-primary" style="width: 100%;">✓ Nộp bài & Chấm điểm</button>
               <button id="btn-new-exam" class="btn btn-outline" style="width: 100%;">🎲 Tạo đề thi mới</button>
+              <button id="btn-back-exam-history" class="btn btn-outline" style="width: 100%;">📜 Lịch sử các đề đã làm</button>
             </div>
           </aside>
         </div>
