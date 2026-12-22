@@ -9,14 +9,17 @@
 <body>
   <header class="app-header">
     <div class="header-inner">
-      <div class="brand">
-        <div class="brand-icon">🌍</div>
-        <div>
-          <h1>Ôn tập Địa Lí 10 — Cuối Kì I</h1>
-          <p>Theo Đề cương ôn tập & Ma trận đặc tả</p>
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-icon">🌍</div>
+          <div>
+            <h1>Ôn tập Địa Lí 10 — Cuối Kì I</h1>
+            <p>Theo Đề cương ôn tập & Ma trận đặc tả</p>
+          </div>
         </div>
+        <button id="btn-menu-toggle" class="menu-toggle" aria-label="Mở menu điều hướng" aria-expanded="false">☰</button>
       </div>
-      <nav class="main-nav">
+      <nav class="main-nav" id="main-nav">
         <button class="nav-btn active" data-view="practice">📚 Ôn tập Đề cương</button>
         <button class="nav-btn" data-view="exam">📝 Thi thử Cuối kì</button>
         <button class="nav-btn" data-view="stats">📈 Thống kê</button>

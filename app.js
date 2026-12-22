@@ -200,8 +200,34 @@ function renderImage(src, caption) {
 // ==========================================
 // NAVIGATION
 // ==========================================
+const mainNavEl = document.getElementById('main-nav');
+const menuToggleBtn = document.getElementById('btn-menu-toggle');
+
+function closeMobileMenu() {
+  if (!mainNavEl || !menuToggleBtn) return;
+  mainNavEl.classList.remove('open');
+  menuToggleBtn.setAttribute('aria-expanded', 'false');
+  menuToggleBtn.textContent = '☰';
+}
+
+if (menuToggleBtn && mainNavEl) {
+  menuToggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = mainNavEl.classList.toggle('open');
+    menuToggleBtn.setAttribute('aria-expanded', String(isOpen));
+    menuToggleBtn.textContent = isOpen ? '✕' : '☰';
+  });
+
+  document.addEventListener('click', (e) => {
+    if (mainNavEl.classList.contains('open') && !e.target.closest('.app-header')) {
+      closeMobileMenu();
+    }
+  });
+}
+
 function switchView(view) {
   state.currentView = view;
+  closeMobileMenu();
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   document.getElementById('view-practice').classList.toggle('hidden', view !== 'practice');
   document.getElementById('view-exam').classList.toggle('hidden', view !== 'exam');
