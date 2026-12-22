@@ -1137,12 +1137,298 @@ body {
   display: none !important;
 }
 
+/* ==========================================
+   RESPONSIVE: TABLET & MOBILE
+   ========================================== */
+
+/* Tablet (iPad ngang / màn hình vừa) */
+@media (max-width: 1024px) {
+  .container {
+    padding: 0 1rem;
+  }
+
+  .exam-layout {
+    grid-template-columns: 1fr 240px;
+    gap: 1rem;
+  }
+
+  .header-inner {
+    gap: 0.75rem;
+  }
+
+  .nav-btn {
+    padding: 0.5rem 0.85rem;
+    font-size: 0.86rem;
+  }
+}
+
+/* Tablet dọc & Điện thoại xoay ngang */
 @media (max-width: 860px) {
+  .header-inner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .main-nav {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sub-tabs,
+  .filter-group {
+    width: 100%;
+  }
+
+  .stats-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .progress-track {
+    max-width: none;
+    width: 100%;
+  }
+
   .exam-layout {
     grid-template-columns: 1fr;
   }
+
   .exam-sidebar {
     position: static;
     order: -1;
+  }
+
+  .q-nav-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+/* Điện thoại (Mobile) */
+@media (max-width: 640px) {
+  .app-header {
+    position: static;
+    padding: 0.9rem 0.85rem;
+  }
+
+  .brand-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 1.25rem;
+  }
+
+  .brand h1 {
+    font-size: 1.05rem;
+  }
+
+  .brand p {
+    font-size: 0.78rem;
+  }
+
+  .main-nav {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.45rem;
+  }
+
+  .nav-btn {
+    padding: 0.55rem 0.6rem;
+    font-size: 0.83rem;
+    text-align: center;
+    border-radius: 10px;
+  }
+
+  .container {
+    margin: 1rem auto 2rem;
+    padding: 0 0.75rem;
+  }
+
+  .toolbar,
+  .stats-bar {
+    padding: 0.85rem;
+  }
+
+  .sub-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.45rem;
+  }
+
+  .sub-tab {
+    padding: 0.5rem 0.6rem;
+    font-size: 0.8rem;
+    text-align: center;
+  }
+
+  .filter-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+  }
+
+  .filter-group .select-control {
+    grid-column: 1 / -1;
+    min-height: 40px;
+    font-size: 0.9rem;
+  }
+
+  .filter-group .btn {
+    min-height: 40px;
+    padding: 0.45rem 0.6rem;
+    font-size: 0.82rem;
+  }
+
+  .stats-items {
+    gap: 0.75rem;
+    font-size: 0.84rem;
+  }
+
+  .q-card,
+  .matrix-card,
+  .exam-intro,
+  .result-banner {
+    padding: 1rem;
+  }
+
+  .q-text {
+    font-size: 0.95rem;
+  }
+
+  .mcq-options {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+
+  .mcq-opt {
+    padding: 0.75rem 0.85rem;
+    font-size: 0.92rem;
+    min-height: 44px;
+  }
+
+  .tf-row {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.75rem;
+  }
+
+  .tf-stmt {
+    min-width: 0;
+    font-size: 0.92rem;
+  }
+
+  .tf-btns {
+    width: 100%;
+  }
+
+  .tf-btn {
+    flex: 1;
+    min-height: 40px;
+    font-size: 0.88rem;
+  }
+
+  .short-part-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    padding: 0.7rem;
+  }
+
+  .short-label {
+    min-width: 0;
+    font-size: 0.9rem;
+  }
+
+  .short-input-group {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .short-input {
+    flex: 1;
+    min-width: 120px;
+    font-size: 16px; /* Tránh tự động phóng to trên iOS Safari */
+    min-height: 42px;
+  }
+
+  .essay-scratchpad {
+    font-size: 16px;
+  }
+
+  .essay-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .essay-actions .btn {
+    width: 100%;
+    min-height: 42px;
+  }
+
+  .data-table-wrap {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .data-table {
+    font-size: 0.8rem;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 0.35rem 0.45rem;
+  }
+
+  .exam-intro h2 {
+    font-size: 1.2rem;
+  }
+
+  .exam-spec-grid,
+  .stats-grid,
+  .result-breakdown,
+  .skills-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .score-big {
+    font-size: 1.75rem;
+  }
+
+  .score-sub {
+    font-size: 0.9rem;
+  }
+
+  .history-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .history-actions {
+    width: 100%;
+  }
+
+  .history-actions .btn-review-history {
+    flex: 1;
+  }
+
+  .timer-val {
+    font-size: 1.5rem;
+  }
+}
+
+/* Điện thoại màn hình rất nhỏ */
+@media (max-width: 400px) {
+  .sub-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-group {
+    grid-template-columns: 1fr;
+  }
+
+  .q-nav-grid {
+    grid-template-columns: repeat(5, 1fr);
   }
 }
