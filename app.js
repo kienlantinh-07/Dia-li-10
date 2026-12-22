@@ -84,6 +84,8 @@ function loadPracticeState() {
     state.shortInputs = saved.shortInputs || {};
     state.shortRevealed = saved.shortRevealed || {};
     state.essayMemorized = saved.essayMemorized || {};
+    state.essayNotes = saved.essayNotes || {};
+    state.lastUpdated = saved.lastUpdated || null;
   } catch (e) {
     console.warn('Could not load practice state', e);
   }
@@ -91,6 +93,7 @@ function loadPracticeState() {
 
 function savePracticeState() {
   try {
+    state.lastUpdated = Date.now();
     localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify({
       mcqAnswers: state.mcqAnswers,
       mcqOrders: state.mcqOrders,
@@ -98,7 +101,9 @@ function savePracticeState() {
       tfRevealed: state.tfRevealed,
       shortInputs: state.shortInputs,
       shortRevealed: state.shortRevealed,
-      essayMemorized: state.essayMemorized
+      essayMemorized: state.essayMemorized,
+      essayNotes: state.essayNotes,
+      lastUpdated: state.lastUpdated
     }));
   } catch (e) {
     console.warn('Could not save practice state', e);
@@ -501,6 +506,7 @@ function buildPracticeEssayCard(q) {
 
   card.querySelector('.essay-scratchpad').addEventListener('input', (e) => {
     state.essayNotes[q.id] = e.target.value;
+    savePracticeState();
   });
 
   card.querySelector('.btn-toggle-essay').addEventListener('click', () => {
@@ -1593,6 +1599,21 @@ function renderStatsDashboard() {
         ${topicsHtml}
       </div>
     </div>
+
+    <div class="matrix-card">
+      <h2>💾 Lịch sử & Dữ liệu lưu trên thiết bị này</h2>
+      <p style="font-size:0.9rem;color:var(--text-muted);margin-bottom:0.85rem;">
+        Toàn bộ tiến độ ôn tập (Trắc nghiệm, Đúng/Sai, Trả lời ngắn, Tự luận) và <strong>${loadExamHistory().length}</strong> đề thi thử đã làm được lưu tự động trên trình duyệt của máy này${state.lastUpdated ? ` (cập nhật lần cuối: ${formatDateTime(state.lastUpdated)})` : ''}.
+      </p>
+      <div style="display:flex;flex-wrap:wrap;gap:0.6rem;align-items:center;">
+        <button class="btn btn-outline" id="btn-export-local">⬇️ Xuất file sao lưu (.json)</button>
+        <label class="btn btn-outline" style="cursor:pointer;">
+          ⬆️ Nhập file sao lưu
+          <input type="file" id="input-import-local" accept="application/json" style="display:none;" />
+        </label>
+        <button class="btn btn-outline" id="btn-clear-all-local" style="color:var(--danger);border-color:var(--danger-border);">🗑️ Xóa toàn bộ dữ liệu máy này</button>
+      </div>
+    </div>
   `;
 
   container.querySelectorAll('.btn-stats-retry').forEach(btn => {
@@ -1605,6 +1626,76 @@ function renderStatsDashboard() {
       startRetryWrongMode(part, wrongIds);
     });
   });
+
+  const exportBtn = container.querySelector('#btn-export-local');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        practice: JSON.parse(localStorage.getItem(PRACTICE_STORAGE_KEY) || '{}'),
+        examHistory: loadExamHistory()
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `lich-su-dia-li-10-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  const importInput = container.querySelector('#input-import-local');
+  if (importInput) {
+    importInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (data.practice) {
+            localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify(data.practice));
+            loadPracticeState();
+            ensurePracticeMcqOrders(false);
+          }
+          if (Array.isArray(data.examHistory)) {
+            saveExamHistoryList(data.examHistory);
+          }
+          renderPractice();
+          renderExamHistory();
+          renderStatsDashboard();
+          alert('Đã nhập dữ liệu lịch sử thành công!');
+        } catch (err) {
+          alert('File sao lưu không hợp lệ.');
+        }
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  const clearAllBtn = container.querySelector('#btn-clear-all-local');
+  if (clearAllBtn) {
+    clearAllBtn.addEventListener('click', () => {
+      if (!confirm('Xóa toàn bộ tiến độ ôn tập và lịch sử các đề thi đã làm trên máy này?')) return;
+      localStorage.removeItem(PRACTICE_STORAGE_KEY);
+      localStorage.removeItem(EXAM_HISTORY_KEY);
+      state.mcqAnswers = {};
+      state.mcqOrders = {};
+      state.tfAnswers = {};
+      state.tfRevealed = {};
+      state.shortInputs = {};
+      state.shortRevealed = {};
+      state.essayMemorized = {};
+      state.essayRevealed = {};
+      state.essayNotes = {};
+      state.lastUpdated = null;
+      ensurePracticeMcqOrders(true);
+      renderPractice();
+      renderExamHistory();
+      renderStatsDashboard();
+    });
+  }
 }
 
 // ==========================================
