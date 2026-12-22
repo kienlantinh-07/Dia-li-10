@@ -1118,3 +1118,162 @@ const SHORT_QUESTIONS = [
     explanation: 'a) Cả nước: 97,5 − 78,1 = 19,4 điểm phần trăm.\nb) Nông thôn: 96,2 − 73,6 = 22,6 điểm phần trăm.\nc) Thành thị − nông thôn năm 2021: 99,7 − 96,2 = 3,5 điểm phần trăm.\nd) Thành thị: 99,7 − 92,2 = 7,5 điểm phần trăm.\n(Lưu ý: hiệu của hai tỉ lệ phần trăm là điểm phần trăm.)'
   }
 ];
+
+const ESSAY_QUESTIONS = [
+  {
+    id: 6,
+    topic: 'khiquyen',
+    question: 'Phân tích các nhân tố ảnh hưởng đến lượng mưa trên Trái Đất?',
+    points: [
+      {
+        heading: 'Khí áp',
+        detail: 'Vùng áp thấp thường có không khí hội tụ, bốc lên, lạnh đi, ngưng tụ hơi nước nên mưa nhiều; vùng áp cao không khí hạ xuống, nóng lên, khó ngưng tụ nên mưa ít.'
+      },
+      {
+        heading: 'Frông và dải hội tụ nhiệt đới',
+        detail: 'Nơi hai khối khí gặp nhau, không khí nóng ẩm bị đẩy lên cao gây mưa; dải hội tụ nhiệt đới hoạt động mạnh gây mưa lớn.'
+      },
+      {
+        heading: 'Gió',
+        detail: 'Gió từ biển vào mang nhiều hơi nước, gió mùa ẩm gây mưa; gió từ lục địa hoặc gió khô thường ít mưa. Gió Tây ôn đới thổi từ biển vào thường đem mưa.'
+      },
+      {
+        heading: 'Dòng biển',
+        detail: 'Dòng biển nóng làm tăng bốc hơi, cung cấp hơi ẩm, thường làm mưa nhiều ở ven biển; dòng biển lạnh làm hạn chế đối lưu và mưa.'
+      },
+      {
+        heading: 'Địa hình',
+        detail: 'Sườn đón gió ẩm mưa nhiều do không khí bị đẩy lên cao; sườn khuất gió ít mưa. Trong một giới hạn, mưa thường tăng theo độ cao; lên rất cao, hơi ẩm giảm nên mưa có thể giảm.'
+      }
+    ]
+  },
+  {
+    id: 7,
+    topic: 'khiquyen',
+    question: 'Trình bày thời gian hoạt động, nguồn gốc hình thành, hướng và tính chất của gió mùa.',
+    points: [
+      {
+        heading: 'Khái niệm',
+        detail: 'Gió mùa là loại gió thổi theo mùa, hướng và tính chất thường thay đổi rõ rệt giữa mùa hạ và mùa đông.'
+      },
+      {
+        heading: 'Nguyên nhân hình thành',
+        detail: 'Do sự nóng lên và lạnh đi không đều giữa lục địa với đại dương theo mùa tạo chênh lệch khí áp; sự dịch chuyển của các đai khí áp và tác động của lực Cô-ri-ô-lít cũng ảnh hưởng.'
+      },
+      {
+        heading: 'Gió mùa mùa hạ',
+        detail: 'Thường hoạt động khoảng tháng 5–10 (thay đổi theo vùng). Ở Nam Á và Đông Nam Á, lục địa châu Á nóng hơn biển, hình thành áp thấp, gió từ biển vào chủ yếu hướng tây nam (một số khu vực đông nam), nóng ẩm và gây mưa.'
+      },
+      {
+        heading: 'Gió mùa mùa đông',
+        detail: 'Thường hoạt động khoảng tháng 11–4 năm sau (tùy khu vực). Lục địa lạnh nhanh hình thành áp cao, gió thổi từ lục địa ra biển chủ yếu hướng đông bắc, ban đầu lạnh khô; khi đi qua biển có thể biến tính trở nên ẩm. (Ở bán cầu Nam mùa ngược với bán cầu Bắc.)'
+      }
+    ]
+  },
+  {
+    id: 8,
+    topic: 'thuyquyen',
+    question: 'Phân tích các nhân tố ảnh hưởng tới chế độ nước sông.',
+    points: [
+      {
+        heading: 'Nguồn cấp nước',
+        detail: 'Nơi sông chủ yếu nhận nước mưa, mùa lũ thường trùng mùa mưa; sông ở vùng lạnh hoặc núi cao có thể lũ vào mùa xuân – hạ do băng tuyết tan. Nước ngầm giúp bổ sung đều hơn trong năm.'
+      },
+      {
+        heading: 'Địa hình',
+        detail: 'Địa hình dốc làm nước tập trung nhanh, lũ lên nhanh; đồng bằng có độ dốc nhỏ, dòng chảy chậm.'
+      },
+      {
+        heading: 'Đất đá và thảm thực vật',
+        detail: 'Đất đá dễ thấm và rừng giữ nước làm giảm dòng chảy mặt, tăng thấm, điều hoà dòng chảy; mất rừng làm tăng nguy cơ lũ.'
+      },
+      {
+        heading: 'Hồ, đầm và diện tích lưu vực',
+        detail: 'Hồ chứa nước vào mùa mưa và bổ sung vào mùa cạn, giúp điều hoà chế độ nước. Lưu vực rộng có thể nhận nước từ nhiều nguồn, ảnh hưởng thời gian tập trung nước.'
+      },
+      {
+        heading: 'Con người',
+        detail: 'Hồ chứa, đập, khai thác nước, chuyển đổi sử dụng đất có thể thay đổi lưu lượng và thời điểm lũ, cạn.'
+      }
+    ]
+  },
+  {
+    id: 9,
+    topic: 'thuyquyen',
+    question: 'Trình bày sự chuyển động của dòng biển trên các đại dương.',
+    points: [
+      {
+        heading: 'Khái niệm & nguyên nhân',
+        detail: 'Dòng biển là dòng nước chuyển động tương đối ổn định trong biển và đại dương, gồm dòng biển nóng và dòng biển lạnh. Nguyên nhân chủ yếu của dòng biển tầng mặt là các hệ thống gió thường xuyên, đồng thời chịu tác động của lực Cô-ri-ô-lít, hình dạng bờ lục địa và chênh lệch nhiệt độ, độ muối.'
+      },
+      {
+        heading: 'Ở vùng nhiệt đới',
+        detail: 'Các dòng biển tạo các vòng hoàn lưu lớn: ở bán cầu Bắc thường theo chiều kim đồng hồ, ở bán cầu Nam thường ngược chiều kim đồng hồ. Dòng nóng thường từ vĩ độ thấp lên vĩ độ cao ở bờ đông lục địa; dòng lạnh thường từ vĩ độ cao về vĩ độ thấp ở bờ tây lục địa.'
+      },
+      {
+        heading: 'Ở vùng ôn đới và vĩ độ cao',
+        detail: 'Các dòng biển chịu ảnh hưởng của gió Tây ôn đới, dòng lạnh từ vùng cực và các hoàn lưu đại dương; ở Nam bán cầu có dòng biển vòng quanh châu Nam Cực. Ở Bắc Ấn Độ Dương, dòng biển có thể đổi hướng theo gió mùa.'
+      },
+      {
+        heading: 'Ý nghĩa',
+        detail: 'Dòng biển phân phối nhiệt giữa các vùng, ảnh hưởng khí hậu ven biển, sinh vật biển và giao thông vận tải.'
+      }
+    ]
+  },
+  {
+    id: 10,
+    topic: 'sinhquyen',
+    question: 'Phân tích các nhân tố ảnh hưởng đến sự phát triển và phân bố sinh vật (khí hậu, đất, địa hình, sinh vật và con người).',
+    points: [
+      {
+        heading: 'Khí hậu',
+        detail: 'Nhiệt độ, ánh sáng, nước và độ ẩm ảnh hưởng sinh trưởng và phân bố; khí hậu ấm ẩm thích hợp với nhiều loài, hoang mạc và vùng cực ít loài hơn.'
+      },
+      {
+        heading: 'Đất',
+        detail: 'Độ phì, độ ẩm, thành phần đất và độ chua ảnh hưởng trực tiếp đến cây trồng. Ví dụ đất phù sa thích hợp nhiều cây lương thực.'
+      },
+      {
+        heading: 'Địa hình',
+        detail: 'Độ cao làm khí hậu thay đổi, tạo các đai sinh vật; hướng sườn ảnh hưởng ánh sáng và độ ẩm, từ đó tạo khác biệt về thảm thực vật.'
+      },
+      {
+        heading: 'Sinh vật',
+        detail: 'Các loài phụ thuộc lẫn nhau qua chuỗi thức ăn, cạnh tranh, cộng sinh. Thực vật cung cấp thức ăn và nơi cư trú cho nhiều loài động vật.'
+      },
+      {
+        heading: 'Con người',
+        detail: 'Trồng rừng, bảo tồn và đưa giống mới đến nơi khác làm mở rộng phạm vi phân bố; phá rừng, ô nhiễm, săn bắt quá mức làm thu hẹp sinh cảnh và suy giảm đa dạng sinh học.'
+      }
+    ]
+  }
+];
+
+const PRACTICE_SKILLS = [
+  {
+    title: 'Công thức tính nhiệt độ',
+    items: [
+      'Nhiệt độ trung bình năm = (Tổng nhiệt độ TB 12 tháng) : 12 (°C).',
+      'Biên độ nhiệt năm = Nhiệt độ tháng cao nhất − Nhiệt độ tháng thấp nhất (°C).',
+      'Không khí ẩm lên cao (sườn đón gió): cứ lên 100 m giảm 0,6°C.',
+      'Không khí khô hạ xuống (sườn khuất gió — gió phơn): cứ xuống 100 m tăng 1,0°C.'
+    ]
+  },
+  {
+    title: 'Công thức xử lí số liệu rừng & tỉ lệ',
+    items: [
+      'Tỉ lệ thành phần (%) = (Giá trị thành phần : Tổng giá trị) × 100.',
+      'Độ che phủ rừng (%) = (Diện tích rừng đủ tiêu chuẩn : Diện tích tự nhiên) × 100.',
+      'Mức tăng/giảm giữa hai tỉ lệ phần trăm tính bằng hiệu số (đơn vị: điểm phần trăm).'
+    ]
+  },
+  {
+    title: 'Chọn dạng biểu đồ & Nhận xét bảng số liệu',
+    items: [
+      'Biểu đồ kết hợp (cột + đường, 2 trục tung): thể hiện đồng thời 2 đại lượng khác đơn vị qua các năm (VD: diện tích rừng & tỉ lệ che phủ rừng).',
+      'Biểu đồ cột chồng: thể hiện tổng số và các thành phần bên trong qua các năm (VD: tổng diện tích rừng gồm rừng tự nhiên + rừng trồng).',
+      'Khi nhận xét bảng số liệu: nêu xu hướng chung (tăng/giảm, liên tục hay biến động), so sánh giá trị lớn nhất/nhỏ nhất, tính chênh lệch hoặc tốc độ tăng.'
+    ]
+  }
+];
+

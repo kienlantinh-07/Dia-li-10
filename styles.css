@@ -1019,6 +1019,120 @@ body {
   flex-wrap: wrap;
 }
 
+/* Essay Study Mode */
+.essay-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1.1rem;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  color: #134e4a;
+}
+
+.essay-card.memorized {
+  border-color: var(--success-border);
+  background: #fcfffd;
+}
+
+.essay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.btn-memorized {
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: var(--success-border);
+}
+
+.btn-memorized:hover {
+  background: #bbf7d0;
+}
+
+.essay-scratchpad {
+  width: 100%;
+  min-height: 76px;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  border: 1.5px solid var(--border);
+  font-family: inherit;
+  font-size: 0.9rem;
+  resize: vertical;
+  margin-top: 0.65rem;
+  outline: none;
+}
+
+.essay-scratchpad:focus {
+  border-color: var(--primary);
+}
+
+.essay-answer-box {
+  margin-top: 0.9rem;
+  padding: 1rem 1.15rem;
+  border-radius: 10px;
+  background: #f8fafc;
+  border-left: 4px solid var(--primary);
+}
+
+.essay-points {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 0.4rem;
+}
+
+.essay-points li {
+  font-size: 0.93rem;
+  line-height: 1.55;
+  color: #1e293b;
+}
+
+.essay-point-heading {
+  display: inline-block;
+  font-weight: 700;
+  color: var(--primary-dark);
+  margin-right: 0.3rem;
+}
+
+.skills-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.9rem;
+  margin-top: 0.75rem;
+}
+
+.skill-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.95rem 1.05rem;
+}
+
+.skill-box h4 {
+  color: var(--primary-dark);
+  font-size: 0.95rem;
+  margin-bottom: 0.45rem;
+}
+
+.skill-box ul {
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+  color: #334155;
+}
+
 .hidden {
   display: none !important;
 }

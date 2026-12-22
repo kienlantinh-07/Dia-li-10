@@ -15,6 +15,9 @@ const state = {
   tfRevealed: {},       // { id: true }
   shortInputs: {},      // { id: { key: 'val' } }
   shortRevealed: {},    // { id: true }
+  essayMemorized: {},   // { id: true }
+  essayRevealed: {},    // { id: true }
+  essayNotes: {},       // { id: 'string' }
   // Exam state
   exam: null,           // { mcq: [], tf: [], short: [] }
   examMcq: {},          // { idx: 'A' }
@@ -35,6 +38,7 @@ function loadPracticeState() {
     state.tfRevealed = saved.tfRevealed || {};
     state.shortInputs = saved.shortInputs || {};
     state.shortRevealed = saved.shortRevealed || {};
+    state.essayMemorized = saved.essayMemorized || {};
   } catch (e) {
     console.warn('Could not load practice state', e);
   }
@@ -47,7 +51,8 @@ function savePracticeState() {
       tfAnswers: state.tfAnswers,
       tfRevealed: state.tfRevealed,
       shortInputs: state.shortInputs,
-      shortRevealed: state.shortRevealed
+      shortRevealed: state.shortRevealed,
+      essayMemorized: state.essayMemorized
     }));
   } catch (e) {
     console.warn('Could not save practice state', e);
@@ -186,6 +191,10 @@ document.getElementById('btn-reset-practice').addEventListener('click', () => {
   } else if (state.practicePart === 'short') {
     state.shortInputs = {};
     state.shortRevealed = {};
+  } else if (state.practicePart === 'essay') {
+    state.essayMemorized = {};
+    state.essayRevealed = {};
+    state.essayNotes = {};
   }
   savePracticeState();
   renderPractice();
@@ -313,6 +322,15 @@ function updatePracticeStats() {
         else wrong++;
       }
     });
+  } else if (state.practicePart === 'essay') {
+    const list = getFilteredList(ESSAY_QUESTIONS);
+    total = list.length;
+    list.forEach(q => {
+      if (state.essayMemorized[q.id]) {
+        done++;
+        correct++;
+      }
+    });
   }
 
   document.getElementById('stat-done').textContent = done;
@@ -355,9 +373,113 @@ function renderPractice() {
     let list = getFilteredList(SHORT_QUESTIONS);
     if (state.retryWrongMode) list = list.filter(q => state.retryIds.includes(q.id));
     list.forEach(q => container.appendChild(buildPracticeShortCard(q)));
+  } else if (state.practicePart === 'essay') {
+    const list = getFilteredList(ESSAY_QUESTIONS);
+    const bar = document.createElement('div');
+    bar.className = 'essay-toolbar';
+    bar.innerHTML = `
+      <span>📖 <strong>Học Tự luận chủ động:</strong> Tự nhẩm hoặc ghi nhanh dàn ý trước, rồi bấm <em>Hiện gợi ý trả lời</em> để đối chiếu và đánh dấu <strong>Đã thuộc</strong>.</span>
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+        <button class="btn btn-outline" id="btn-essay-show-all" style="padding:0.35rem 0.75rem;font-size:0.82rem;">👁️ Hiện tất cả</button>
+        <button class="btn btn-outline" id="btn-essay-hide-all" style="padding:0.35rem 0.75rem;font-size:0.82rem;">🙈 Ẩn tất cả</button>
+      </div>
+    `;
+    container.appendChild(bar);
+    bar.querySelector('#btn-essay-show-all').addEventListener('click', () => {
+      ESSAY_QUESTIONS.forEach(q => { state.essayRevealed[q.id] = true; });
+      renderPractice();
+    });
+    bar.querySelector('#btn-essay-hide-all').addEventListener('click', () => {
+      state.essayRevealed = {};
+      renderPractice();
+    });
+
+    list.forEach(q => container.appendChild(buildPracticeEssayCard(q)));
+    if (state.topicFilter === 'all') {
+      container.appendChild(buildPracticalSkillsCard());
+    }
   }
 
   updatePracticeStats();
+}
+
+function buildPracticeEssayCard(q) {
+  const card = document.createElement('div');
+  const isMemorized = Boolean(state.essayMemorized[q.id]);
+  const isRevealed = Boolean(state.essayRevealed[q.id]);
+  const noteVal = state.essayNotes[q.id] || '';
+  card.className = `q-card essay-card ${isMemorized ? 'memorized' : ''}`;
+
+  const pointsHtml = q.points.map(p => `
+    <li>
+      <span class="essay-point-heading">• ${escapeHtml(p.heading)}:</span>
+      ${escapeHtml(p.detail)}
+    </li>
+  `).join('');
+
+  card.innerHTML = `
+    <div class="q-header">
+      <span class="q-num">Câu ${q.id} (Tự luận)</span>
+      <div class="badges">
+        ${isMemorized ? '<span class="badge" style="background:var(--success-bg);color:var(--success);">✓ Đã thuộc</span>' : ''}
+        <span class="badge" style="background:${TOPICS[q.topic].bg};color:${TOPICS[q.topic].color}">${TOPICS[q.topic].label}</span>
+      </div>
+    </div>
+    <div class="q-text" style="font-weight:600;margin-bottom:0.5rem;">${escapeHtml(q.question)}</div>
+    <textarea class="essay-scratchpad" placeholder="Ghi nhanh các ý chính để tự kiểm tra trí nhớ (không bắt buộc)...">${escapeHtml(noteVal)}</textarea>
+    <div class="essay-actions">
+      <button class="btn btn-primary btn-toggle-essay">${isRevealed ? '🙈 Ẩn gợi ý trả lời' : '👁️ Hiện gợi ý trả lời'}</button>
+      <button class="btn ${isMemorized ? 'btn-memorized' : 'btn-outline'} btn-toggle-memorized">
+        ${isMemorized ? '✓ Đã thuộc câu này' : '☐ Đánh dấu đã thuộc'}
+      </button>
+    </div>
+    ${isRevealed ? `
+      <div class="essay-answer-box">
+        <div style="font-weight:700;color:var(--primary-dark);margin-bottom:0.35rem;">📌 Dàn ý & Nội dung trọng tâm:</div>
+        <ul class="essay-points">${pointsHtml}</ul>
+      </div>
+    ` : ''}
+  `;
+
+  card.querySelector('.essay-scratchpad').addEventListener('input', (e) => {
+    state.essayNotes[q.id] = e.target.value;
+  });
+
+  card.querySelector('.btn-toggle-essay').addEventListener('click', () => {
+    state.essayRevealed[q.id] = !isRevealed;
+    card.replaceWith(buildPracticeEssayCard(q));
+  });
+
+  card.querySelector('.btn-toggle-memorized').addEventListener('click', () => {
+    if (state.essayMemorized[q.id]) {
+      delete state.essayMemorized[q.id];
+    } else {
+      state.essayMemorized[q.id] = true;
+    }
+    savePracticeState();
+    card.replaceWith(buildPracticeEssayCard(q));
+    updatePracticeStats();
+  });
+
+  return card;
+}
+
+function buildPracticalSkillsCard() {
+  const card = document.createElement('div');
+  card.className = 'matrix-card';
+  card.style.marginTop = '1.25rem';
+  const boxes = PRACTICE_SKILLS.map(sk => `
+    <div class="skill-box">
+      <h4>${escapeHtml(sk.title)}</h4>
+      <ul>${sk.items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
+    </div>
+  `).join('');
+
+  card.innerHTML = `
+    <h2>📐 Phần Thực hành: Công thức & Kỹ năng trọng tâm</h2>
+    <div class="skills-grid">${boxes}</div>
+  `;
+  return card;
 }
 
 function buildPracticeMcqCard(q) {
