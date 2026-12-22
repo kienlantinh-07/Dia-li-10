@@ -1,0 +1,913 @@
+// ==========================================
+// STATE & HELPERS
+// ==========================================
+const state = {
+  currentView: 'practice',
+  practicePart: 'mcq', // 'mcq' | 'tf' | 'short'
+  topicFilter: 'all',
+  // Practice answers
+  mcqAnswers: {},       // { id: 'A' | 'B' | 'C' | 'D' }
+  tfAnswers: {},        // { id: { a: true/false, b: ..., c: ..., d: ... } }
+  tfRevealed: {},       // { id: true }
+  shortInputs: {},      // { id: { key: 'val' } }
+  shortRevealed: {},    // { id: true }
+  // Exam state
+  exam: null,           // { mcq: [], tf: [], short: [] }
+  examMcq: {},          // { idx: 'A' }
+  examTf: {},           // { idx: { a: true/false, ... } }
+  examShort: {},        // { idx: { key: 'val' } }
+  examSubmitted: false,
+  timerInterval: null,
+  secondsLeft: 35 * 60
+};
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function normalizeAnswer(raw) {
+  if (raw == null) return '';
+  let s = String(raw).trim().toLowerCase();
+  // Remove common units and spaces
+  s = s.replace(/°c|độ c|điểm phần trăm|điểm %|giờ|%|m\b/gi, '');
+  s = s.replace(/\s+/g, '');
+  s = s.replace(/,/g, '.');
+  return s;
+}
+
+function checkShortPart(userVal, part) {
+  const norm = normalizeAnswer(userVal);
+  if (!norm) return false;
+  const acceptedNorms = part.accepted.map(a => normalizeAnswer(a));
+  if (acceptedNorms.includes(norm)) return true;
+  // Numeric fallback
+  const numUser = parseFloat(norm);
+  const numAns = parseFloat(normalizeAnswer(part.answer));
+  if (!isNaN(numUser) && !isNaN(numAns) && Math.abs(numUser - numAns) < 1e-6) {
+    return true;
+  }
+  return false;
+}
+
+function renderBadges(topicKey, levelKey) {
+  const t = TOPICS[topicKey];
+  const l = levelKey ? LEVELS[levelKey] : null;
+  let html = '<div class="badges">';
+  if (t) {
+    html += `<span class="badge" style="background:${t.bg};color:${t.color}">${t.label}</span>`;
+  }
+  if (l) {
+    html += `<span class="badge" style="background:${l.bg};color:${l.color}">${l.label}</span>`;
+  }
+  html += '</div>';
+  return html;
+}
+
+function renderTable(table) {
+  if (!table) return '';
+  let html = '<div class="data-table-wrap"><table class="data-table"><thead><tr>';
+  table.headers.forEach(h => {
+    html += `<th>${escapeHtml(h)}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+  table.rows.forEach(row => {
+    html += '<tr>';
+    row.forEach(cell => {
+      html += `<td>${escapeHtml(cell)}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  if (table.source) {
+    html += `<div class="table-source">Nguồn: ${escapeHtml(table.source)}</div>`;
+  }
+  html += '</div>';
+  return html;
+}
+
+function renderImage(src, caption) {
+  if (!src) return '';
+  return `
+    <div class="q-image-wrap">
+      <img src="${escapeHtml(src)}" alt="${escapeHtml(caption || 'Hình minh họa')}" />
+      ${caption ? `<div class="q-image-caption">${escapeHtml(caption)}</div>` : ''}
+    </div>
+  `;
+}
+
+// ==========================================
+// NAVIGATION
+// ==========================================
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const view = btn.dataset.view;
+    state.currentView = view;
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.getElementById('view-practice').classList.toggle('hidden', view !== 'practice');
+    document.getElementById('view-exam').classList.toggle('hidden', view !== 'exam');
+    document.getElementById('view-matrix').classList.toggle('hidden', view !== 'matrix');
+  });
+});
+
+// ==========================================
+// PRACTICE MODE
+// ==========================================
+document.querySelectorAll('#practice-subtabs .sub-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    state.practicePart = tab.dataset.part;
+    document.querySelectorAll('#practice-subtabs .sub-tab').forEach(t => t.classList.toggle('active', t === tab));
+    renderPractice();
+  });
+});
+
+document.getElementById('topic-filter').addEventListener('change', (e) => {
+  state.topicFilter = e.target.value;
+  renderPractice();
+});
+
+document.getElementById('btn-reset-practice').addEventListener('click', () => {
+  if (state.practicePart === 'mcq') {
+    state.mcqAnswers = {};
+  } else if (state.practicePart === 'tf') {
+    state.tfAnswers = {};
+    state.tfRevealed = {};
+  } else if (state.practicePart === 'short') {
+    state.shortInputs = {};
+    state.shortRevealed = {};
+  }
+  renderPractice();
+});
+
+function getFilteredList(arr) {
+  if (state.topicFilter === 'all') return arr;
+  return arr.filter(q => q.topic === state.topicFilter);
+}
+
+function updatePracticeStats() {
+  let total = 0, done = 0, correct = 0, wrong = 0;
+
+  if (state.practicePart === 'mcq') {
+    const list = getFilteredList(MCQ_QUESTIONS);
+    total = list.length;
+    list.forEach(q => {
+      const ans = state.mcqAnswers[q.id];
+      if (ans) {
+        done++;
+        if (ans === q.answer) correct++;
+        else wrong++;
+      }
+    });
+  } else if (state.practicePart === 'tf') {
+    const list = getFilteredList(TF_QUESTIONS);
+    total = list.length * 4;
+    list.forEach(q => {
+      if (state.tfRevealed[q.id]) {
+        const userAns = state.tfAnswers[q.id] || {};
+        q.statements.forEach(st => {
+          done++;
+          if (userAns[st.key] === st.answer) correct++;
+          else wrong++;
+        });
+      }
+    });
+  } else if (state.practicePart === 'short') {
+    const list = getFilteredList(SHORT_QUESTIONS);
+    total = list.length;
+    list.forEach(q => {
+      if (state.shortRevealed[q.id]) {
+        done++;
+        const userMap = state.shortInputs[q.id] || {};
+        const allRight = q.parts.every(p => checkShortPart(userMap[p.key], p));
+        if (allRight) correct++;
+        else wrong++;
+      }
+    });
+  }
+
+  document.getElementById('stat-done').textContent = done;
+  document.getElementById('stat-total').textContent = total;
+  document.getElementById('stat-correct').textContent = correct;
+  document.getElementById('stat-wrong').textContent = wrong;
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  document.getElementById('practice-progress').style.width = `${pct}%`;
+}
+
+function renderPractice() {
+  const container = document.getElementById('practice-list');
+  container.innerHTML = '';
+
+  if (state.practicePart === 'mcq') {
+    const list = getFilteredList(MCQ_QUESTIONS);
+    list.forEach(q => container.appendChild(buildPracticeMcqCard(q)));
+  } else if (state.practicePart === 'tf') {
+    const list = getFilteredList(TF_QUESTIONS);
+    list.forEach(q => container.appendChild(buildPracticeTfCard(q)));
+  } else if (state.practicePart === 'short') {
+    const list = getFilteredList(SHORT_QUESTIONS);
+    list.forEach(q => container.appendChild(buildPracticeShortCard(q)));
+  }
+
+  updatePracticeStats();
+}
+
+function buildPracticeMcqCard(q) {
+  const card = document.createElement('div');
+  card.className = 'q-card';
+  const chosen = state.mcqAnswers[q.id];
+  const isAnswered = Boolean(chosen);
+  const isCorrect = chosen === q.answer;
+
+  let optionsHtml = '<div class="mcq-options">';
+  q.options.forEach((optText, idx) => {
+    const letter = ['A', 'B', 'C', 'D'][idx];
+    let cls = 'mcq-opt';
+    if (isAnswered) {
+      if (letter === q.answer) cls += ' correct';
+      else if (letter === chosen && chosen !== q.answer) cls += ' wrong';
+    }
+    optionsHtml += `<button class="${cls}" data-letter="${letter}" ${isAnswered ? 'disabled' : ''}>${escapeHtml(optText)}</button>`;
+  });
+  optionsHtml += '</div>';
+
+  let expHtml = '';
+  if (isAnswered) {
+    expHtml = `
+      <div class="explanation-box ${isCorrect ? 'correct-box' : 'wrong-box'}">
+        <div class="explanation-title">
+          ${isCorrect ? '✅ Chính xác!' : `❌ Chưa chính xác — Đáp án đúng là ${q.answer}`}
+        </div>
+        <div class="explanation-body">${escapeHtml(q.explanation)}</div>
+      </div>
+    `;
+  }
+
+  card.innerHTML = `
+    <div class="q-header">
+      <span class="q-num">Câu ${q.id}</span>
+      ${renderBadges(q.topic, q.level)}
+    </div>
+    <div class="q-text">${escapeHtml(q.question)}</div>
+    ${renderTable(q.table)}
+    ${renderImage(q.image, q.imageCaption)}
+    ${optionsHtml}
+    ${expHtml}
+  `;
+
+  if (!isAnswered) {
+    card.querySelectorAll('.mcq-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mcqAnswers[q.id] = btn.dataset.letter;
+        const newCard = buildPracticeMcqCard(q);
+        card.replaceWith(newCard);
+        updatePracticeStats();
+      });
+    });
+  }
+
+  return card;
+}
+
+function buildPracticeTfCard(q) {
+  const card = document.createElement('div');
+  card.className = 'q-card';
+  const userAns = state.tfAnswers[q.id] || {};
+  const revealed = Boolean(state.tfRevealed[q.id]);
+  const selectedCount = Object.keys(userAns).length;
+
+  let stmtsHtml = '<div class="tf-list">';
+  q.statements.forEach(st => {
+    const val = userAns[st.key]; // true | false | undefined
+    let rowCls = 'tf-row';
+    let btnTrueCls = 'tf-btn';
+    let btnFalseCls = 'tf-btn';
+
+    if (revealed) {
+      const right = val === st.answer;
+      rowCls += right ? ' correct' : ' wrong';
+      if (st.answer === true) btnTrueCls += ' correct-choice';
+      else btnFalseCls += ' correct-choice';
+      if (!right) {
+        if (val === true) btnTrueCls += ' wrong-choice';
+        if (val === false) btnFalseCls += ' wrong-choice';
+      }
+    } else {
+      if (val === true) btnTrueCls += ' selected';
+      if (val === false) btnFalseCls += ' selected';
+    }
+
+    stmtsHtml += `
+      <div class="${rowCls}">
+        <div class="tf-stmt"><strong>${st.key})</strong> ${escapeHtml(st.text)}</div>
+        <div class="tf-btns">
+          <button class="${btnTrueCls}" data-key="${st.key}" data-val="true" ${revealed ? 'disabled' : ''}>Đúng</button>
+          <button class="${btnFalseCls}" data-key="${st.key}" data-val="false" ${revealed ? 'disabled' : ''}>Sai</button>
+        </div>
+      </div>
+    `;
+  });
+  stmtsHtml += '</div>';
+
+  let footerHtml = '';
+  if (!revealed) {
+    footerHtml = `
+      <div class="tf-hint">
+        <span>Đã chọn <strong>${selectedCount}/4</strong> ý — Chọn đủ cả 4 ý a, b, c, d để xem đáp án và giải thích.</span>
+      </div>
+    `;
+  } else {
+    const rightCount = q.statements.filter(st => userAns[st.key] === st.answer).length;
+    const expItems = q.statements.map(st => {
+      const isRight = userAns[st.key] === st.answer;
+      return `<li><strong>${st.key}) ${isRight ? '✅' : '❌'}</strong> ${escapeHtml(st.explanation)}</li>`;
+    }).join('');
+    footerHtml = `
+      <div class="explanation-box ${rightCount === 4 ? 'correct-box' : ''}">
+        <div class="explanation-title">Kết quả: Đúng ${rightCount}/4 ý</div>
+        <ul class="tf-exp-list">${expItems}</ul>
+      </div>
+    `;
+  }
+
+  card.innerHTML = `
+    <div class="q-header">
+      <span class="q-num">Câu ${q.id} (Đúng / Sai)</span>
+      ${renderBadges(q.topic, null)}
+    </div>
+    <div class="q-text">${escapeHtml(q.context)}</div>
+    ${renderTable(q.table)}
+    ${renderImage(q.image, q.imageCaption)}
+    ${stmtsHtml}
+    ${footerHtml}
+  `;
+
+  if (!revealed) {
+    card.querySelectorAll('.tf-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!state.tfAnswers[q.id]) state.tfAnswers[q.id] = {};
+        state.tfAnswers[q.id][btn.dataset.key] = btn.dataset.val === 'true';
+        // Reveal ONLY when all 4 statements (a, b, c, d) are selected
+        if (Object.keys(state.tfAnswers[q.id]).length === q.statements.length) {
+          state.tfRevealed[q.id] = true;
+        }
+        const newCard = buildPracticeTfCard(q);
+        card.replaceWith(newCard);
+        updatePracticeStats();
+      });
+    });
+  }
+
+  return card;
+}
+
+function buildPracticeShortCard(q) {
+  const card = document.createElement('div');
+  card.className = 'q-card';
+  const userMap = state.shortInputs[q.id] || {};
+  const revealed = Boolean(state.shortRevealed[q.id]);
+
+  let partsHtml = '<div class="short-parts">';
+  q.parts.forEach(p => {
+    const val = userMap[p.key] || '';
+    let rowCls = 'short-part-row';
+    let statusBadge = '';
+    if (revealed) {
+      const ok = checkShortPart(val, p);
+      rowCls += ok ? ' correct' : ' wrong';
+      statusBadge = ok
+        ? `<span style="color:var(--success);font-weight:700;">✓ Đúng</span>`
+        : `<span style="color:var(--danger);font-weight:700;">✗ Đáp án: ${escapeHtml(p.answer)} ${escapeHtml(p.unit)}</span>`;
+    }
+    partsHtml += `
+      <div class="${rowCls}">
+        <label class="short-label">${escapeHtml(p.label)}</label>
+        <div class="short-input-group">
+          <input type="text" class="short-input" data-key="${p.key}" value="${escapeHtml(val)}" placeholder="Nhập đáp án..." ${revealed ? 'disabled' : ''} />
+          <span class="short-unit">${escapeHtml(p.unit)}</span>
+          ${statusBadge}
+        </div>
+      </div>
+    `;
+  });
+  partsHtml += '</div>';
+
+  const allFilled = q.parts.every(p => (userMap[p.key] || '').trim().length > 0);
+
+  let actionOrExpHtml = '';
+  if (!revealed) {
+    actionOrExpHtml = `
+      <div class="short-actions">
+        <button class="btn btn-primary btn-check-short" ${allFilled ? '' : 'disabled'}>Kiểm tra đáp án</button>
+        <span style="font-size:0.83rem;color:var(--text-muted);">
+          ${q.parts.length > 1 ? 'Điền đủ tất cả các ý để xem đáp án và giải thích.' : 'Nhập số (dùng dấu phẩy hoặc chấm đều được).'}
+        </span>
+      </div>
+    `;
+  } else {
+    const allRight = q.parts.every(p => checkShortPart(userMap[p.key], p));
+    const ansSummary = q.parts.map(p => `${p.answer} ${p.unit}`).join(' | ');
+    actionOrExpHtml = `
+      <div class="explanation-box ${allRight ? 'correct-box' : 'wrong-box'}">
+        <div class="explanation-title">
+          ${allRight ? '✅ Chính xác!' : `❌ Chưa chính xác — Đáp án đúng: ${escapeHtml(ansSummary)}`}
+        </div>
+        <div class="explanation-body">${escapeHtml(q.explanation)}</div>
+      </div>
+    `;
+  }
+
+  card.innerHTML = `
+    <div class="q-header">
+      <span class="q-num">Câu ${q.id} (Trả lời ngắn)</span>
+      ${renderBadges(q.topic, q.level)}
+    </div>
+    <div class="q-text">${escapeHtml(q.question)}</div>
+    ${renderTable(q.table)}
+    ${partsHtml}
+    ${actionOrExpHtml}
+  `;
+
+  if (!revealed) {
+    const checkBtn = card.querySelector('.btn-check-short');
+    const inputs = card.querySelectorAll('.short-input');
+
+    inputs.forEach(inp => {
+      inp.addEventListener('input', () => {
+        if (!state.shortInputs[q.id]) state.shortInputs[q.id] = {};
+        state.shortInputs[q.id][inp.dataset.key] = inp.value;
+        const ready = q.parts.every(p => (state.shortInputs[q.id][p.key] || '').trim().length > 0);
+        checkBtn.disabled = !ready;
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !checkBtn.disabled) {
+          checkBtn.click();
+        }
+      });
+    });
+
+    checkBtn.addEventListener('click', () => {
+      state.shortRevealed[q.id] = true;
+      const newCard = buildPracticeShortCard(q);
+      card.replaceWith(newCard);
+      updatePracticeStats();
+    });
+  }
+
+  return card;
+}
+
+// ==========================================
+// MOCK EXAM MODE (THEO MA TRẬN ĐẶC TẢ)
+// ==========================================
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function generateExamByMatrix() {
+  // Phần I: 12 câu MCQ (3,0đ)
+  // Theo ma trận: 3 Biết Khí quyển + 3 Biết Thủy quyển + 3 Biết Sinh quyển + 1 Hiểu + 2 VD
+  const pick = (pool, n, usedIds) => {
+    const avail = shuffle(pool.filter(q => !usedIds.has(q.id)));
+    const chosen = avail.slice(0, n);
+    chosen.forEach(q => usedIds.add(q.id));
+    return chosen;
+  };
+
+  const usedMcq = new Set();
+  const mcq = [
+    ...pick(MCQ_QUESTIONS.filter(q => q.topic === 'khiquyen' && q.level === 'biet'), 3, usedMcq),
+    ...pick(MCQ_QUESTIONS.filter(q => q.topic === 'thuyquyen' && q.level === 'biet'), 3, usedMcq),
+    ...pick(MCQ_QUESTIONS.filter(q => q.topic === 'sinhquyen' && q.level === 'biet'), 3, usedMcq),
+    ...pick(MCQ_QUESTIONS.filter(q => q.level === 'hieu'), 1, usedMcq),
+    ...pick(MCQ_QUESTIONS.filter(q => q.level === 'vd'), 2, usedMcq)
+  ];
+  // Fill if any bucket fell short
+  if (mcq.length < 12) {
+    mcq.push(...pick(MCQ_QUESTIONS, 12 - mcq.length, usedMcq));
+  }
+
+  // Phần II: 2 câu Đúng/Sai = 8 ý (2,0đ) — ưu tiên 2 chủ đề khác nhau
+  const tfKhiquyen = shuffle(TF_QUESTIONS.filter(q => q.topic === 'khiquyen'));
+  const tfOther = shuffle(TF_QUESTIONS.filter(q => q.topic !== 'khiquyen'));
+  const tf = [tfKhiquyen[0], tfOther[0]];
+
+  // Phần III: 4 câu Trả lời ngắn (2,0đ) — 1 Biết + 1 Hiểu + 2 VD
+  const usedShort = new Set();
+  const short = [
+    ...pick(SHORT_QUESTIONS.filter(q => q.level === 'biet'), 1, usedShort),
+    ...pick(SHORT_QUESTIONS.filter(q => q.level === 'hieu'), 1, usedShort),
+    ...pick(SHORT_QUESTIONS.filter(q => q.level === 'vd'), 2, usedShort)
+  ];
+
+  return { mcq, tf, short };
+}
+
+function startNewExam() {
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  state.exam = generateExamByMatrix();
+  state.examMcq = {};
+  state.examTf = {};
+  state.examShort = {};
+  state.examSubmitted = false;
+  state.secondsLeft = 35 * 60;
+
+  document.getElementById('exam-start-screen').classList.add('hidden');
+  document.getElementById('exam-active-screen').classList.remove('hidden');
+  document.getElementById('exam-result-banner').classList.add('hidden');
+  document.getElementById('btn-submit-exam').disabled = false;
+
+  renderExam();
+  startTimer();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function startTimer() {
+  updateTimerDisplay();
+  state.timerInterval = setInterval(() => {
+    state.secondsLeft--;
+    updateTimerDisplay();
+    if (state.secondsLeft <= 0) {
+      clearInterval(state.timerInterval);
+      submitExam();
+    }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const el = document.getElementById('exam-timer');
+  const m = Math.floor(Math.max(0, state.secondsLeft) / 60);
+  const s = Math.max(0, state.secondsLeft) % 60;
+  el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  el.classList.toggle('low', state.secondsLeft <= 300);
+}
+
+function renderExam() {
+  const container = document.getElementById('exam-questions-container');
+  container.innerHTML = '';
+
+  // PHẦN I: MCQ
+  const h1 = document.createElement('div');
+  h1.className = 'exam-section-header';
+  h1.textContent = 'PHẦN I. Trắc nghiệm nhiều lựa chọn (12 câu — 3,0 điểm)';
+  container.appendChild(h1);
+
+  state.exam.mcq.forEach((q, idx) => {
+    const card = document.createElement('div');
+    card.className = 'q-card';
+    card.id = `exam-mcq-${idx}`;
+    const chosen = state.examMcq[idx];
+
+    let optsHtml = '<div class="mcq-options">';
+    q.options.forEach((optText, oIdx) => {
+      const letter = ['A', 'B', 'C', 'D'][oIdx];
+      let cls = 'mcq-opt';
+      if (state.examSubmitted) {
+        if (letter === q.answer) cls += ' correct';
+        else if (letter === chosen && chosen !== q.answer) cls += ' wrong';
+      } else if (letter === chosen) {
+        cls += ' selected';
+      }
+      optsHtml += `<button class="${cls}" data-letter="${letter}" ${state.examSubmitted ? 'disabled' : ''}>${escapeHtml(optText)}</button>`;
+    });
+    optsHtml += '</div>';
+
+    let expHtml = '';
+    if (state.examSubmitted) {
+      const ok = chosen === q.answer;
+      expHtml = `
+        <div class="explanation-box ${ok ? 'correct-box' : 'wrong-box'}">
+          <div class="explanation-title">${ok ? '✅ Đúng (+0,25đ)' : `❌ Sai — Đáp án đúng: ${q.answer}`}</div>
+          <div class="explanation-body">${escapeHtml(q.explanation)}</div>
+        </div>
+      `;
+    }
+
+    card.innerHTML = `
+      <div class="q-header">
+        <span class="q-num">Câu ${idx + 1}</span>
+        ${renderBadges(q.topic, q.level)}
+      </div>
+      <div class="q-text">${escapeHtml(q.question)}</div>
+      ${renderTable(q.table)}
+      ${renderImage(q.image, q.imageCaption)}
+      ${optsHtml}
+      ${expHtml}
+    `;
+
+    if (!state.examSubmitted) {
+      card.querySelectorAll('.mcq-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.examMcq[idx] = btn.dataset.letter;
+          card.querySelectorAll('.mcq-opt').forEach(b => b.classList.toggle('selected', b === btn));
+          renderExamNav();
+        });
+      });
+    }
+
+    container.appendChild(card);
+  });
+
+  // PHẦN II: ĐÚNG / SAI
+  const h2 = document.createElement('div');
+  h2.className = 'exam-section-header';
+  h2.textContent = 'PHẦN II. Trắc nghiệm Đúng / Sai (2 câu / 8 ý — 2,0 điểm)';
+  container.appendChild(h2);
+
+  state.exam.tf.forEach((q, idx) => {
+    const card = document.createElement('div');
+    card.className = 'q-card';
+    card.id = `exam-tf-${idx}`;
+    const userAns = state.examTf[idx] || {};
+
+    let stmtsHtml = '<div class="tf-list">';
+    q.statements.forEach(st => {
+      const val = userAns[st.key];
+      let rowCls = 'tf-row';
+      let btnT = 'tf-btn';
+      let btnF = 'tf-btn';
+
+      if (state.examSubmitted) {
+        const ok = val === st.answer;
+        rowCls += ok ? ' correct' : ' wrong';
+        if (st.answer === true) btnT += ' correct-choice';
+        else btnF += ' correct-choice';
+        if (!ok) {
+          if (val === true) btnT += ' wrong-choice';
+          if (val === false) btnF += ' wrong-choice';
+        }
+      } else {
+        if (val === true) btnT += ' selected';
+        if (val === false) btnF += ' selected';
+      }
+
+      stmtsHtml += `
+        <div class="${rowCls}">
+          <div class="tf-stmt"><strong>${st.key})</strong> ${escapeHtml(st.text)}</div>
+          <div class="tf-btns">
+            <button class="${btnT}" data-key="${st.key}" data-val="true" ${state.examSubmitted ? 'disabled' : ''}>Đúng</button>
+            <button class="${btnF}" data-key="${st.key}" data-val="false" ${state.examSubmitted ? 'disabled' : ''}>Sai</button>
+          </div>
+        </div>
+      `;
+    });
+    stmtsHtml += '</div>';
+
+    let expHtml = '';
+    if (state.examSubmitted) {
+      const rightCount = q.statements.filter(st => userAns[st.key] === st.answer).length;
+      const pts = (rightCount * 0.25).toFixed(2).replace('.', ',');
+      const items = q.statements.map(st => {
+        const ok = userAns[st.key] === st.answer;
+        return `<li><strong>${st.key}) ${ok ? '✅' : '❌'}</strong> ${escapeHtml(st.explanation)}</li>`;
+      }).join('');
+      expHtml = `
+        <div class="explanation-box ${rightCount === 4 ? 'correct-box' : ''}">
+          <div class="explanation-title">Đúng ${rightCount}/4 ý (+${pts}đ)</div>
+          <ul class="tf-exp-list">${items}</ul>
+        </div>
+      `;
+    }
+
+    card.innerHTML = `
+      <div class="q-header">
+        <span class="q-num">Câu ${idx + 1} (Phần II)</span>
+        ${renderBadges(q.topic, null)}
+      </div>
+      <div class="q-text">${escapeHtml(q.context)}</div>
+      ${renderTable(q.table)}
+      ${renderImage(q.image, q.imageCaption)}
+      ${stmtsHtml}
+      ${expHtml}
+    `;
+
+    if (!state.examSubmitted) {
+      card.querySelectorAll('.tf-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!state.examTf[idx]) state.examTf[idx] = {};
+          const k = btn.dataset.key;
+          state.examTf[idx][k] = btn.dataset.val === 'true';
+          const row = btn.closest('.tf-row');
+          row.querySelectorAll('.tf-btn').forEach(b => b.classList.toggle('selected', b === btn));
+          renderExamNav();
+        });
+      });
+    }
+
+    container.appendChild(card);
+  });
+
+  // PHẦN III: TRẢ LỜI NGẮN
+  const h3 = document.createElement('div');
+  h3.className = 'exam-section-header';
+  h3.textContent = 'PHẦN III. Trắc nghiệm Trả lời ngắn (4 câu — 2,0 điểm)';
+  container.appendChild(h3);
+
+  state.exam.short.forEach((q, idx) => {
+    const card = document.createElement('div');
+    card.className = 'q-card';
+    card.id = `exam-short-${idx}`;
+    const userMap = state.examShort[idx] || {};
+
+    let partsHtml = '<div class="short-parts">';
+    q.parts.forEach(p => {
+      const val = userMap[p.key] || '';
+      let rowCls = 'short-part-row';
+      let badge = '';
+      if (state.examSubmitted) {
+        const ok = checkShortPart(val, p);
+        rowCls += ok ? ' correct' : ' wrong';
+        badge = ok
+          ? `<span style="color:var(--success);font-weight:700;">✓ Đúng</span>`
+          : `<span style="color:var(--danger);font-weight:700;">✗ Đáp án: ${escapeHtml(p.answer)} ${escapeHtml(p.unit)}</span>`;
+      }
+      partsHtml += `
+        <div class="${rowCls}">
+          <label class="short-label">${escapeHtml(p.label)}</label>
+          <div class="short-input-group">
+            <input type="text" class="short-input" data-key="${p.key}" value="${escapeHtml(val)}" placeholder="Nhập đáp án..." ${state.examSubmitted ? 'disabled' : ''} />
+            <span class="short-unit">${escapeHtml(p.unit)}</span>
+            ${badge}
+          </div>
+        </div>
+      `;
+    });
+    partsHtml += '</div>';
+
+    let expHtml = '';
+    if (state.examSubmitted) {
+      const rightParts = q.parts.filter(p => checkShortPart(userMap[p.key], p)).length;
+      const pts = ((rightParts / q.parts.length) * 0.5).toFixed(2).replace('.', ',');
+      expHtml = `
+        <div class="explanation-box ${rightParts === q.parts.length ? 'correct-box' : 'wrong-box'}">
+          <div class="explanation-title">${rightParts === q.parts.length ? `✅ Đúng (+${pts}đ)` : `Đúng ${rightParts}/${q.parts.length} ý (+${pts}đ)`}</div>
+          <div class="explanation-body">${escapeHtml(q.explanation)}</div>
+        </div>
+      `;
+    }
+
+    card.innerHTML = `
+      <div class="q-header">
+        <span class="q-num">Câu ${idx + 1} (Phần III)</span>
+        ${renderBadges(q.topic, q.level)}
+      </div>
+      <div class="q-text">${escapeHtml(q.question)}</div>
+      ${renderTable(q.table)}
+      ${partsHtml}
+      ${expHtml}
+    `;
+
+    if (!state.examSubmitted) {
+      card.querySelectorAll('.short-input').forEach(inp => {
+        inp.addEventListener('input', () => {
+          if (!state.examShort[idx]) state.examShort[idx] = {};
+          state.examShort[idx][inp.dataset.key] = inp.value;
+          renderExamNav();
+        });
+      });
+    }
+
+    container.appendChild(card);
+  });
+
+  renderExamNav();
+}
+
+function renderExamNav() {
+  const panel = document.getElementById('exam-nav-panel');
+  let html = '';
+
+  // Part I
+  html += '<div class="nav-section-title">Phần I (12 câu)</div><div class="q-nav-grid">';
+  state.exam.mcq.forEach((q, idx) => {
+    let cls = 'q-nav-dot';
+    if (state.examSubmitted) {
+      cls += state.examMcq[idx] === q.answer ? ' res-correct' : ' res-wrong';
+    } else if (state.examMcq[idx]) {
+      cls += ' answered';
+    }
+    html += `<button class="${cls}" onclick="document.getElementById('exam-mcq-${idx}').scrollIntoView({behavior:'smooth',block:'center'})">${idx + 1}</button>`;
+  });
+  html += '</div>';
+
+  // Part II
+  html += '<div class="nav-section-title">Phần II (Đúng/Sai)</div><div class="q-nav-grid">';
+  state.exam.tf.forEach((q, idx) => {
+    const ans = state.examTf[idx] || {};
+    let cls = 'q-nav-dot';
+    if (state.examSubmitted) {
+      const allRight = q.statements.every(st => ans[st.key] === st.answer);
+      cls += allRight ? ' res-correct' : ' res-wrong';
+    } else if (Object.keys(ans).length === 4) {
+      cls += ' answered';
+    }
+    html += `<button class="${cls}" onclick="document.getElementById('exam-tf-${idx}').scrollIntoView({behavior:'smooth',block:'center'})">C${idx + 1}</button>`;
+  });
+  html += '</div>';
+
+  // Part III
+  html += '<div class="nav-section-title">Phần III (Trả lời ngắn)</div><div class="q-nav-grid">';
+  state.exam.short.forEach((q, idx) => {
+    const map = state.examShort[idx] || {};
+    let cls = 'q-nav-dot';
+    if (state.examSubmitted) {
+      const allRight = q.parts.every(p => checkShortPart(map[p.key], p));
+      cls += allRight ? ' res-correct' : ' res-wrong';
+    } else if (q.parts.every(p => (map[p.key] || '').trim().length > 0)) {
+      cls += ' answered';
+    }
+    html += `<button class="${cls}" onclick="document.getElementById('exam-short-${idx}').scrollIntoView({behavior:'smooth',block:'center'})">C${idx + 1}</button>`;
+  });
+  html += '</div>';
+
+  panel.innerHTML = html;
+}
+
+function submitExam() {
+  if (state.examSubmitted) return;
+  if (state.timerInterval) clearInterval(state.timerInterval);
+  state.examSubmitted = true;
+  document.getElementById('btn-submit-exam').disabled = true;
+
+  // Grade Part I (12 * 0.25 = 3.0)
+  let mcqCorrect = 0;
+  state.exam.mcq.forEach((q, idx) => {
+    if (state.examMcq[idx] === q.answer) mcqCorrect++;
+  });
+  const mcqScore = mcqCorrect * 0.25;
+
+  // Grade Part II (8 * 0.25 = 2.0)
+  let tfCorrect = 0;
+  state.exam.tf.forEach((q, idx) => {
+    const ans = state.examTf[idx] || {};
+    q.statements.forEach(st => {
+      if (ans[st.key] === st.answer) tfCorrect++;
+    });
+  });
+  const tfScore = tfCorrect * 0.25;
+
+  // Grade Part III (4 * 0.5 = 2.0)
+  let shortScore = 0;
+  let shortFull = 0;
+  state.exam.short.forEach((q, idx) => {
+    const map = state.examShort[idx] || {};
+    const rightParts = q.parts.filter(p => checkShortPart(map[p.key], p)).length;
+    shortScore += (rightParts / q.parts.length) * 0.5;
+    if (rightParts === q.parts.length) shortFull++;
+  });
+
+  const total7 = mcqScore + tfScore + shortScore;
+  const total10 = (total7 / 7) * 10;
+
+  const banner = document.getElementById('exam-result-banner');
+  banner.classList.remove('hidden');
+  banner.innerHTML = `
+    <div class="result-top">
+      <div>
+        <h2 style="color:var(--primary-dark);margin-bottom:0.2rem;">Kết quả bài thi thử</h2>
+        <p style="color:var(--text-muted);font-size:0.9rem;">Xem lại đáp án và lời giải chi tiết ở bên dưới.</p>
+      </div>
+      <div class="score-circle">
+        <span class="score-big">${total7.toFixed(2).replace('.', ',')} / 7,0 đ</span>
+        <span class="score-sub">(Quy đổi thang 10: ${total10.toFixed(1).replace('.', ',')} đ)</span>
+      </div>
+    </div>
+    <div class="result-breakdown">
+      <div class="breakdown-item">
+        Phần I: Trắc nghiệm
+        <strong>${mcqCorrect}/12 câu (${mcqScore.toFixed(2).replace('.', ',')}đ)</strong>
+      </div>
+      <div class="breakdown-item">
+        Phần II: Đúng / Sai
+        <strong>${tfCorrect}/8 ý (${tfScore.toFixed(2).replace('.', ',')}đ)</strong>
+      </div>
+      <div class="breakdown-item">
+        Phần III: Trả lời ngắn
+        <strong>${shortFull}/4 câu trọn vẹn (${shortScore.toFixed(2).replace('.', ',')}đ)</strong>
+      </div>
+    </div>
+  `;
+
+  renderExam();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+document.getElementById('btn-start-exam').addEventListener('click', startNewExam);
+document.getElementById('btn-new-exam').addEventListener('click', startNewExam);
+document.getElementById('btn-submit-exam').addEventListener('click', () => {
+  if (confirm('Bạn có chắc chắn muốn nộp bài và chấm điểm ngay không?')) {
+    submitExam();
+  }
+});
+
+// ==========================================
+// INIT
+// ==========================================
+renderPractice();

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ôn tập & Thi thử Địa Lí 10 - Cuối Kì I</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">🌍</div>
+        <div>
+          <h1>Ôn tập Địa Lí 10 — Cuối Kì I</h1>
+          <p>Theo Đề cương ôn tập & Ma trận đặc tả</p>
+        </div>
+      </div>
+      <nav class="main-nav">
+        <button class="nav-btn active" data-view="practice">📚 Ôn tập Đề cương</button>
+        <button class="nav-btn" data-view="exam">📝 Thi thử Cuối kì</button>
+        <button class="nav-btn" data-view="matrix">📊 Ma trận & Đặc tả</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VIEW 1: ÔN TẬP ĐỀ CƯƠNG -->
+    <section id="view-practice">
+      <div class="toolbar">
+        <div class="sub-tabs" id="practice-subtabs">
+          <button class="sub-tab active" data-part="mcq">Phần I: Trắc nghiệm (49 câu)</button>
+          <button class="sub-tab" data-part="tf">Phần II: Đúng / Sai (6 câu)</button>
+          <button class="sub-tab" data-part="short">Phần III: Trả lời ngắn (13 câu)</button>
+        </div>
+        <div class="filter-group">
+          <select id="topic-filter" class="select-control" aria-label="Lọc theo chủ đề">
+            <option value="all">Tất cả chủ đề</option>
+            <option value="khiquyen">Khí quyển</option>
+            <option value="thuyquyen">Thủy quyển</option>
+            <option value="sinhquyen">Sinh quyển</option>
+          </select>
+          <button id="btn-reset-practice" class="btn btn-outline">↺ Làm lại phần này</button>
+        </div>
+      </div>
+
+      <div class="stats-bar" id="practice-stats">
+        <div class="stats-items">
+          <span class="stat-pill">Đã làm: <span id="stat-done">0</span>/<span id="stat-total">0</span></span>
+          <span class="stat-pill correct">✓ Đúng: <span id="stat-correct">0</span></span>
+          <span class="stat-pill wrong">✗ Sai: <span id="stat-wrong">0</span></span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="practice-progress"></div>
+        </div>
+      </div>
+
+      <div id="practice-list"></div>
+    </section>
+
+    <!-- VIEW 2: THI THỬ CUỐI KÌ -->
+    <section id="view-exam" class="hidden">
+      <div id="exam-start-screen" class="exam-intro">
+        <h2>Đề Thi Thử Cuối Kì I — Địa Lí 10</h2>
+        <p>Đề thi được sinh ngẫu nhiên từ ngân hàng đề cương, bám sát cấu trúc <strong>Ma trận & Bảng đặc tả</strong> (phần Trắc nghiệm 7,0 điểm; bỏ qua phần Tự luận 3,0 điểm).</p>
+
+        <div class="exam-spec-grid">
+          <div class="spec-card">
+            <h4>Phần I: Trắc nghiệm</h4>
+            <div class="spec-val">12 câu (3,0 điểm)</div>
+            <div class="spec-sub">9 Nhận biết · 1 Thông hiểu · 2 Vận dụng (0,25đ/câu)</div>
+          </div>
+          <div class="spec-card">
+            <h4>Phần II: Đúng / Sai</h4>
+            <div class="spec-val">2 câu / 8 ý (2,0 điểm)</div>
+            <div class="spec-sub">Mỗi câu 4 ý a, b, c, d (0,25đ/ý đúng)</div>
+          </div>
+          <div class="spec-card">
+            <h4>Phần III: Trả lời ngắn</h4>
+            <div class="spec-val">4 câu (2,0 điểm)</div>
+            <div class="spec-sub">Tính toán & xử lí số liệu (0,5đ/câu)</div>
+          </div>
+        </div>
+
+        <button id="btn-start-exam" class="btn btn-primary" style="padding: 0.75rem 1.8rem; font-size: 1rem;">
+          ▶ Bắt đầu làm đề thi thử (35 phút)
+        </button>
+      </div>
+
+      <div id="exam-active-screen" class="hidden">
+        <div id="exam-result-banner" class="result-banner hidden"></div>
+        <div class="exam-layout">
+          <div id="exam-questions-container"></div>
+          <aside class="exam-sidebar">
+            <div class="timer-box">
+              <div class="timer-label">Thời gian còn lại</div>
+              <div class="timer-val" id="exam-timer">35:00</div>
+            </div>
+            <div id="exam-nav-panel"></div>
+            <div style="margin-top: 1.25rem; display: flex; flex-direction: column; gap: 0.5rem;">
+              <button id="btn-submit-exam" class="btn btn-primary" style="width: 100%;">✓ Nộp bài & Chấm điểm</button>
+              <button id="btn-new-exam" class="btn btn-outline" style="width: 100%;">🎲 Tạo đề thi mới</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: MA TRẬN & ĐẶC TẢ -->
+    <section id="view-matrix" class="hidden">
+      <div class="matrix-card">
+        <h2>Ma trận Đề kiểm tra Cuối kì I — Địa Lí 10</h2>
+        <p style="color: var(--text-muted); margin-bottom: 1rem; font-size: 0.9rem;">
+          Sở GD & ĐT TP. Đà Nẵng — Trường THPT Trần Phú (Tổ Xã hội / Nhóm Địa lí)
+        </p>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th rowspan="2">TT</th>
+                <th rowspan="2">Chủ đề</th>
+                <th rowspan="2">Nội dung kiến thức</th>
+                <th colspan="3">TNKQ nhiều lựa chọn (30%)</th>
+                <th colspan="3">TNKQ đúng - sai (20%)</th>
+                <th colspan="3">TNKQ trả lời ngắn (20%)</th>
+                <th colspan="2">Tự luận (30%)</th>
+              </tr>
+              <tr>
+                <th>Biết</th><th>Hiểu</th><th>VD</th>
+                <th>Biết</th><th>Hiểu</th><th>VD</th>
+                <th>Biết</th><th>Hiểu</th><th>VD</th>
+                <th>Hiểu</th><th>VD</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td>Khí quyển</td>
+                <td style="text-align:left;">Khái niệm khí quyển; Nhiệt độ không khí; Khí áp và gió; Mưa; Các đới và kiểu khí hậu</td>
+                <td>3</td><td>1*</td><td>2*</td>
+                <td>1*</td><td>1*</td><td>2</td>
+                <td>1*</td><td>1*</td><td>2*</td>
+                <td>1*</td><td>1*</td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td>Thủy quyển</td>
+                <td style="text-align:left;">Khái niệm thủy quyển; Nước trên lục địa; Nước biển và đại dương</td>
+                <td>3</td><td>1*</td><td>2*</td>
+                <td>1*</td><td>1*</td><td>2</td>
+                <td>1*</td><td>1*</td><td>2*</td>
+                <td>1*</td><td>1*</td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td>Sinh quyển</td>
+                <td style="text-align:left;">Đất; Sinh quyển</td>
+                <td>3</td><td>1*</td><td>—</td>
+                <td>1*</td><td>1*</td><td>—</td>
+                <td>—</td><td>—</td><td>—</td>
+                <td>1*</td><td>—</td>
+              </tr>
+              <tr style="font-weight:700; background:#f0fdfa;">
+                <td colspan="3">Tổng số câu / Điểm</td>
+                <td>9 (2,25đ)</td><td>1 (0,25đ)</td><td>2 (0,5đ)</td>
+                <td>2 (0,5đ)</td><td>2 (0,5đ)</td><td>4 (1,0đ)</td>
+                <td>1 (0,5đ)</td><td>1 (0,5đ)</td><td>2 (1,0đ)</td>
+                <td>2 (2,0đ)</td><td>1 (1,0đ)</td>
+              </tr>
+              <tr style="font-weight:700; background:#e0f2fe;">
+                <td colspan="3">Tổng điểm từng phần</td>
+                <td colspan="3">3,0 điểm (12 câu)</td>
+                <td colspan="3">2,0 điểm (8 ý / 2 câu)</td>
+                <td colspan="3">2,0 điểm (4 câu)</td>
+                <td colspan="2">3,0 điểm (bỏ qua trên web)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-source">Lưu ý: dấu * nghĩa là có thể lựa chọn ra ở bất cứ nội dung nào sao cho đảm bảo tổng số câu theo ma trận.</p>
+      </div>
+
+      <div class="matrix-card">
+        <h2>Yêu cầu cần đạt (Đặc tả trọng tâm)</h2>
+        <div style="display: grid; gap: 1rem; margin-top: 0.75rem;">
+          <div class="spec-card">
+            <h4>1. Khí quyển</h4>
+            <p style="font-size:0.9rem; margin-top:0.35rem;">
+              <strong>Nhận biết:</strong> Khái niệm khí quyển; sự phân bố nhiệt độ không khí theo vĩ độ, lục địa – đại dương, địa hình; sự phân bố mưa trên thế giới.<br/>
+              <strong>Vận dụng:</strong> Phân tích bảng số liệu, hình vẽ, bản đồ về nhiệt độ, khí áp, gió, mưa; đọc bản đồ các đới khí hậu; giải thích hiện tượng thời tiết, khí hậu thực tế (gió phơn, mưa ngâu...).
+            </p>
+          </div>
+          <div class="spec-card">
+            <h4>2. Thủy quyển</h4>
+            <p style="font-size:0.9rem; margin-top:0.35rem;">
+              <strong>Nhận biết:</strong> Khái niệm thủy quyển; tính chất nước biển và đại dương.<br/>
+              <strong>Thông hiểu:</strong> Nhân tố ảnh hưởng chế độ nước sông; phân biệt các loại hồ; đặc điểm nước băng tuyết, nước ngầm; giải thích sóng biển, thủy triều; chuyển động dòng biển; vai trò biển và đại dương.<br/>
+              <strong>Vận dụng:</strong> Chế độ nước một con sông cụ thể (sông Hồng); giải pháp bảo vệ nguồn nước ngọt; phân tích bảng số liệu/hình vẽ thủy quyển.
+            </p>
+          </div>
+          <div class="spec-card">
+            <h4>3. Sinh quyển</h4>
+            <p style="font-size:0.9rem; margin-top:0.35rem;">
+              <strong>Nhận biết:</strong> Khái niệm đất, khái niệm sinh quyển.<br/>
+              <strong>Thông hiểu:</strong> Phân biệt lớp vỏ phong hoá và đất; các nhân tố hình thành đất; đặc điểm và giới hạn sinh quyển; các nhân tố ảnh hưởng sự phát triển, phân bố sinh vật.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
