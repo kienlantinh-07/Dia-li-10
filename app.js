@@ -137,15 +137,20 @@ function renderImage(src, caption) {
 // ==========================================
 // NAVIGATION
 // ==========================================
+function switchView(view) {
+  state.currentView = view;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.getElementById('view-practice').classList.toggle('hidden', view !== 'practice');
+  document.getElementById('view-exam').classList.toggle('hidden', view !== 'exam');
+  document.getElementById('view-stats').classList.toggle('hidden', view !== 'stats');
+  document.getElementById('view-matrix').classList.toggle('hidden', view !== 'matrix');
+  if (view === 'stats') {
+    renderStatsDashboard();
+  }
+}
+
 document.querySelectorAll('.nav-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const view = btn.dataset.view;
-    state.currentView = view;
-    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
-    document.getElementById('view-practice').classList.toggle('hidden', view !== 'practice');
-    document.getElementById('view-exam').classList.toggle('hidden', view !== 'exam');
-    document.getElementById('view-matrix').classList.toggle('hidden', view !== 'matrix');
-  });
+  btn.addEventListener('click', () => switchView(btn.dataset.view));
 });
 
 // ==========================================
@@ -1048,6 +1053,203 @@ document.getElementById('btn-submit-exam').addEventListener('click', () => {
     submitExam();
   }
 });
+
+// ==========================================
+// DETAILED STATISTICS DASHBOARD
+// ==========================================
+function computeDetailedStats() {
+  const parts = {
+    mcq: { key: 'mcq', label: 'Phần I: Trắc nghiệm nhiều lựa chọn', total: MCQ_QUESTIONS.length, done: 0, correct: 0, wrong: 0, wrongIds: [] },
+    tf: { key: 'tf', label: 'Phần II: Trắc nghiệm Đúng / Sai (tính theo câu)', total: TF_QUESTIONS.length, done: 0, correct: 0, wrong: 0, wrongIds: [], stmtCorrect: 0, stmtTotal: TF_QUESTIONS.length * 4 },
+    short: { key: 'short', label: 'Phần III: Trắc nghiệm Trả lời ngắn', total: SHORT_QUESTIONS.length, done: 0, correct: 0, wrong: 0, wrongIds: [] }
+  };
+
+  const topics = {
+    khiquyen: { key: 'khiquyen', label: TOPICS.khiquyen.label, total: 0, done: 0, correct: 0, wrong: 0 },
+    thuyquyen: { key: 'thuyquyen', label: TOPICS.thuyquyen.label, total: 0, done: 0, correct: 0, wrong: 0 },
+    sinhquyen: { key: 'sinhquyen', label: TOPICS.sinhquyen.label, total: 0, done: 0, correct: 0, wrong: 0 }
+  };
+
+  MCQ_QUESTIONS.forEach(q => {
+    topics[q.topic].total++;
+    const ans = state.mcqAnswers[q.id];
+    if (ans) {
+      parts.mcq.done++;
+      topics[q.topic].done++;
+      if (ans === q.answer) {
+        parts.mcq.correct++;
+        topics[q.topic].correct++;
+      } else {
+        parts.mcq.wrong++;
+        parts.mcq.wrongIds.push(q.id);
+        topics[q.topic].wrong++;
+      }
+    }
+  });
+
+  TF_QUESTIONS.forEach(q => {
+    topics[q.topic].total++;
+    if (state.tfRevealed[q.id]) {
+      parts.tf.done++;
+      topics[q.topic].done++;
+      const userAns = state.tfAnswers[q.id] || {};
+      const rightStmts = q.statements.filter(st => userAns[st.key] === st.answer).length;
+      parts.tf.stmtCorrect += rightStmts;
+      if (rightStmts === q.statements.length) {
+        parts.tf.correct++;
+        topics[q.topic].correct++;
+      } else {
+        parts.tf.wrong++;
+        parts.tf.wrongIds.push(q.id);
+        topics[q.topic].wrong++;
+      }
+    }
+  });
+
+  SHORT_QUESTIONS.forEach(q => {
+    topics[q.topic].total++;
+    if (state.shortRevealed[q.id]) {
+      parts.short.done++;
+      topics[q.topic].done++;
+      const userMap = state.shortInputs[q.id] || {};
+      const allRight = q.parts.every(p => checkShortPart(userMap[p.key], p));
+      if (allRight) {
+        parts.short.correct++;
+        topics[q.topic].correct++;
+      } else {
+        parts.short.wrong++;
+        parts.short.wrongIds.push(q.id);
+        topics[q.topic].wrong++;
+      }
+    }
+  });
+
+  const totalAll = parts.mcq.total + parts.tf.total + parts.short.total;
+  const doneAll = parts.mcq.done + parts.tf.done + parts.short.done;
+  const correctAll = parts.mcq.correct + parts.tf.correct + parts.short.correct;
+  const wrongAll = parts.mcq.wrong + parts.tf.wrong + parts.short.wrong;
+
+  return { parts, topics, totalAll, doneAll, correctAll, wrongAll };
+}
+
+function renderStatsDashboard() {
+  const container = document.getElementById('stats-dashboard');
+  if (!container) return;
+  const stats = computeDetailedStats();
+  const accAll = stats.doneAll > 0 ? Math.round((stats.correctAll / stats.doneAll) * 100) : 0;
+
+  let partsHtml = '';
+  Object.values(stats.parts).forEach(p => {
+    const okPct = p.total > 0 ? (p.correct / p.total) * 100 : 0;
+    const errPct = p.total > 0 ? (p.wrong / p.total) * 100 : 0;
+    const acc = p.done > 0 ? Math.round((p.correct / p.done) * 100) : 0;
+    const wrongChips = p.wrongIds.length > 0
+      ? `<div class="wrong-chips">${p.wrongIds.map(id => `<span class="wrong-chip">Câu ${id}</span>`).join('')}</div>`
+      : `<div style="font-size:0.84rem;color:var(--text-muted);margin-top:0.5rem;">${p.done === 0 ? 'Chưa làm câu nào ở phần này.' : '🎉 Không có câu sai ở phần này!'}</div>`;
+
+    const retryBtn = p.wrongIds.length > 0
+      ? `<button class="btn btn-warning-outline btn-stats-retry" data-part="${p.key}" style="margin-top:0.75rem;padding:0.4rem 0.85rem;font-size:0.84rem;">🔁 Làm lại ${p.wrongIds.length} câu sai</button>`
+      : '';
+
+    partsHtml += `
+      <div class="stat-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <strong>${escapeHtml(p.label)}</strong>
+          <span class="badge" style="background:#f1f5f9;color:#334155;">Đã làm ${p.done}/${p.total}</span>
+        </div>
+        <div class="stat-bar-dual">
+          <div class="stat-bar-ok" style="width:${okPct}%"></div>
+          <div class="stat-bar-err" style="width:${errPct}%"></div>
+        </div>
+        <div style="display:flex;gap:1rem;font-size:0.88rem;flex-wrap:wrap;">
+          <span style="color:var(--success);font-weight:600;">✓ Đúng: ${p.correct}</span>
+          <span style="color:var(--danger);font-weight:600;">✗ Sai: ${p.wrong}</span>
+          <span style="color:var(--text-muted);">Chưa làm: ${p.total - p.done}</span>
+          <span style="font-weight:700;margin-left:auto;">Tỉ lệ đúng: ${acc}%</span>
+        </div>
+        ${wrongChips}
+        ${retryBtn}
+      </div>
+    `;
+  });
+
+  let topicsHtml = '';
+  Object.values(stats.topics).forEach(t => {
+    const okPct = t.total > 0 ? (t.correct / t.total) * 100 : 0;
+    const errPct = t.total > 0 ? (t.wrong / t.total) * 100 : 0;
+    const acc = t.done > 0 ? Math.round((t.correct / t.done) * 100) : 0;
+    const info = TOPICS[t.key];
+    const needReview = t.done >= 2 && acc < 70;
+
+    topicsHtml += `
+      <div class="stat-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+          <span class="badge" style="background:${info.bg};color:${info.color};font-size:0.85rem;">${escapeHtml(t.label)}</span>
+          ${needReview ? '<span class="badge" style="background:var(--danger-bg);color:var(--danger);">Cần ôn thêm</span>' : ''}
+        </div>
+        <div class="stat-bar-dual">
+          <div class="stat-bar-ok" style="width:${okPct}%"></div>
+          <div class="stat-bar-err" style="width:${errPct}%"></div>
+        </div>
+        <div style="font-size:0.88rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+          <span>Đã làm: <strong>${t.done}/${t.total}</strong></span>
+          <span style="color:var(--success);font-weight:600;">Đúng: ${t.correct}</span>
+          <span style="color:var(--danger);font-weight:600;">Sai: ${t.wrong}</span>
+          <span>Đạt: <strong>${acc}%</strong></span>
+        </div>
+      </div>
+    `;
+  });
+
+  container.innerHTML = `
+    <div class="matrix-card">
+      <h2>Tổng quan kết quả ôn tập Đề cương</h2>
+      <div class="stats-grid" style="margin-top:0.85rem;margin-bottom:0;">
+        <div class="stat-card">
+          <div class="stat-card-label">Tổng số câu đã làm</div>
+          <div class="stat-card-value primary">${stats.doneAll} / ${stats.totalAll}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">Số câu trả lời đúng</div>
+          <div class="stat-card-value correct">${stats.correctAll}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">Số câu trả lời sai</div>
+          <div class="stat-card-value wrong">${stats.wrongAll}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">Tỉ lệ chính xác</div>
+          <div class="stat-card-value">${accAll}%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="matrix-card">
+      <h2>Thống kê đúng / sai theo từng Phần</h2>
+      <div style="display:grid;gap:1rem;margin-top:0.85rem;">
+        ${partsHtml}
+      </div>
+    </div>
+
+    <div class="matrix-card">
+      <h2>Thống kê đúng / sai theo Chủ đề kiến thức</h2>
+      <div class="stats-grid" style="margin-top:0.85rem;margin-bottom:0;">
+        ${topicsHtml}
+      </div>
+    </div>
+  `;
+
+  container.querySelectorAll('.btn-stats-retry').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const part = btn.dataset.part;
+      state.topicFilter = 'all';
+      document.getElementById('topic-filter').value = 'all';
+      const wrongIds = getWrongIdsForPart(part, false);
+      switchView('practice');
+      startRetryWrongMode(part, wrongIds);
+    });
+  });
+}
 
 // ==========================================
 // INIT

@@ -901,6 +901,75 @@ body {
   margin-bottom: 0.75rem;
 }
 
+/* Statistics Dashboard */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.15rem 1.25rem;
+  box-shadow: var(--shadow);
+}
+
+.stat-card-label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.stat-card-value {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--text);
+  margin: 0.25rem 0;
+}
+
+.stat-card-value.correct { color: var(--success); }
+.stat-card-value.wrong { color: var(--danger); }
+.stat-card-value.primary { color: var(--primary-dark); }
+
+.stat-bar-dual {
+  height: 10px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+  display: flex;
+  margin: 0.6rem 0;
+}
+
+.stat-bar-ok {
+  background: #22c55e;
+  height: 100%;
+}
+
+.stat-bar-err {
+  background: #ef4444;
+  height: 100%;
+}
+
+.wrong-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+}
+
+.wrong-chip {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+}
+
 .hidden {
   display: none !important;
 }
