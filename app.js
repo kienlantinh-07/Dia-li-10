@@ -10,7 +10,8 @@ const state = {
   retryWrongMode: false,
   retryIds: [],
   // Practice answers
-  mcqAnswers: {},       // { id: 'A' | 'B' | 'C' | 'D' }
+  mcqAnswers: {},       // { id: 'A' | 'B' | 'C' | 'D' } (stored by original letter)
+  mcqOrders: {},        // { id: [0,1,2,3] } (display permutation of option indices)
   tfAnswers: {},        // { id: { a: true/false, b: ..., c: ..., d: ... } }
   tfRevealed: {},       // { id: true }
   shortInputs: {},      // { id: { key: 'val' } }
@@ -19,8 +20,8 @@ const state = {
   essayRevealed: {},    // { id: true }
   essayNotes: {},       // { id: 'string' }
   // Exam state
-  exam: null,           // { mcq: [], tf: [], short: [] }
-  examMcq: {},          // { idx: 'A' }
+  exam: null,           // { mcq: [], mcqOrders: [], tf: [], short: [] }
+  examMcq: {},          // { idx: 'A' } (stored by original letter)
   examTf: {},           // { idx: { a: true/false, ... } }
   examShort: {},        // { idx: { key: 'val' } }
   examSubmitted: false,
@@ -28,12 +29,56 @@ const state = {
   secondsLeft: 35 * 60
 };
 
+function createShuffledOrder() {
+  const arr = [0, 1, 2, 3];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function stripOptionPrefix(optText) {
+  return String(optText).replace(/^[A-D]\.\s*/, '');
+}
+
+function getMcqDisplayOptions(q, order) {
+  const perm = (Array.isArray(order) && order.length === 4) ? order : [0, 1, 2, 3];
+  const letters = ['A', 'B', 'C', 'D'];
+  let correctDisplayLetter = q.answer;
+  const items = perm.map((origIdx, dispIdx) => {
+    const origLetter = letters[origIdx];
+    const displayLetter = letters[dispIdx];
+    if (origLetter === q.answer) {
+      correctDisplayLetter = displayLetter;
+    }
+    return {
+      displayLetter,
+      origLetter,
+      text: `${displayLetter}. ${stripOptionPrefix(q.options[origIdx])}`
+    };
+  });
+  return { items, correctDisplayLetter };
+}
+
+function ensurePracticeMcqOrders(forceReshuffle = false) {
+  let changed = false;
+  MCQ_QUESTIONS.forEach(q => {
+    if (forceReshuffle || !Array.isArray(state.mcqOrders[q.id]) || state.mcqOrders[q.id].length !== 4) {
+      state.mcqOrders[q.id] = createShuffledOrder();
+      changed = true;
+    }
+  });
+  if (changed) savePracticeState();
+}
+
 function loadPracticeState() {
   try {
     const raw = localStorage.getItem(PRACTICE_STORAGE_KEY);
     if (!raw) return;
     const saved = JSON.parse(raw);
     state.mcqAnswers = saved.mcqAnswers || {};
+    state.mcqOrders = saved.mcqOrders || {};
     state.tfAnswers = saved.tfAnswers || {};
     state.tfRevealed = saved.tfRevealed || {};
     state.shortInputs = saved.shortInputs || {};
@@ -48,6 +93,7 @@ function savePracticeState() {
   try {
     localStorage.setItem(PRACTICE_STORAGE_KEY, JSON.stringify({
       mcqAnswers: state.mcqAnswers,
+      mcqOrders: state.mcqOrders,
       tfAnswers: state.tfAnswers,
       tfRevealed: state.tfRevealed,
       shortInputs: state.shortInputs,
@@ -60,6 +106,7 @@ function savePracticeState() {
 }
 
 loadPracticeState();
+ensurePracticeMcqOrders(false);
 
 function escapeHtml(str) {
   return String(str)
@@ -180,11 +227,17 @@ document.getElementById('topic-filter').addEventListener('change', (e) => {
   renderPractice();
 });
 
+document.getElementById('btn-shuffle-options').addEventListener('click', () => {
+  ensurePracticeMcqOrders(true);
+  renderPractice();
+});
+
 document.getElementById('btn-reset-practice').addEventListener('click', () => {
   state.retryWrongMode = false;
   state.retryIds = [];
   if (state.practicePart === 'mcq') {
     state.mcqAnswers = {};
+    ensurePracticeMcqOrders(true);
   } else if (state.practicePart === 'tf') {
     state.tfAnswers = {};
     state.tfRevealed = {};
@@ -266,8 +319,13 @@ document.getElementById('btn-retry-wrong').addEventListener('click', () => {
 });
 
 function updateRetryButton() {
+  const shuffleBtn = document.getElementById('btn-shuffle-options');
+  if (shuffleBtn) {
+    shuffleBtn.classList.toggle('hidden', state.practicePart !== 'mcq');
+  }
   const btn = document.getElementById('btn-retry-wrong');
   if (!btn) return;
+  btn.classList.toggle('hidden', state.practicePart === 'essay');
   if (state.retryWrongMode) {
     btn.disabled = false;
     btn.classList.add('active');
@@ -488,16 +546,16 @@ function buildPracticeMcqCard(q) {
   const chosen = state.mcqAnswers[q.id];
   const isAnswered = Boolean(chosen);
   const isCorrect = chosen === q.answer;
+  const { items, correctDisplayLetter } = getMcqDisplayOptions(q, state.mcqOrders[q.id]);
 
   let optionsHtml = '<div class="mcq-options">';
-  q.options.forEach((optText, idx) => {
-    const letter = ['A', 'B', 'C', 'D'][idx];
+  items.forEach(item => {
     let cls = 'mcq-opt';
     if (isAnswered) {
-      if (letter === q.answer) cls += ' correct';
-      else if (letter === chosen && chosen !== q.answer) cls += ' wrong';
+      if (item.origLetter === q.answer) cls += ' correct';
+      else if (item.origLetter === chosen && chosen !== q.answer) cls += ' wrong';
     }
-    optionsHtml += `<button class="${cls}" data-letter="${letter}" ${isAnswered ? 'disabled' : ''}>${escapeHtml(optText)}</button>`;
+    optionsHtml += `<button class="${cls}" data-orig-letter="${item.origLetter}" ${isAnswered ? 'disabled' : ''}>${escapeHtml(item.text)}</button>`;
   });
   optionsHtml += '</div>';
 
@@ -506,7 +564,7 @@ function buildPracticeMcqCard(q) {
     expHtml = `
       <div class="explanation-box ${isCorrect ? 'correct-box' : 'wrong-box'}">
         <div class="explanation-title">
-          ${isCorrect ? '✅ Chính xác!' : `❌ Chưa chính xác — Đáp án đúng là ${q.answer}`}
+          ${isCorrect ? '✅ Chính xác!' : `❌ Chưa chính xác — Đáp án đúng là ${correctDisplayLetter}`}
         </div>
         <div class="explanation-body">${escapeHtml(q.explanation)}</div>
       </div>
@@ -528,7 +586,7 @@ function buildPracticeMcqCard(q) {
   if (!isAnswered) {
     card.querySelectorAll('.mcq-opt').forEach(btn => {
       btn.addEventListener('click', () => {
-        state.mcqAnswers[q.id] = btn.dataset.letter;
+        state.mcqAnswers[q.id] = btn.dataset.origLetter;
         savePracticeState();
         const newCard = buildPracticeMcqCard(q);
         card.replaceWith(newCard);
@@ -778,7 +836,8 @@ function generateExamByMatrix() {
     ...pick(SHORT_QUESTIONS.filter(q => q.level === 'vd'), 2, usedShort)
   ];
 
-  return { mcq, tf, short };
+  const mcqOrders = mcq.map(() => createShuffledOrder());
+  return { mcq, mcqOrders, tf, short };
 }
 
 function startNewExam() {
@@ -836,18 +895,19 @@ function renderExam() {
     card.className = 'q-card';
     card.id = `exam-mcq-${idx}`;
     const chosen = state.examMcq[idx];
+    const order = (state.exam.mcqOrders && state.exam.mcqOrders[idx]) || [0, 1, 2, 3];
+    const { items, correctDisplayLetter } = getMcqDisplayOptions(q, order);
 
     let optsHtml = '<div class="mcq-options">';
-    q.options.forEach((optText, oIdx) => {
-      const letter = ['A', 'B', 'C', 'D'][oIdx];
+    items.forEach(item => {
       let cls = 'mcq-opt';
       if (state.examSubmitted) {
-        if (letter === q.answer) cls += ' correct';
-        else if (letter === chosen && chosen !== q.answer) cls += ' wrong';
-      } else if (letter === chosen) {
+        if (item.origLetter === q.answer) cls += ' correct';
+        else if (item.origLetter === chosen && chosen !== q.answer) cls += ' wrong';
+      } else if (item.origLetter === chosen) {
         cls += ' selected';
       }
-      optsHtml += `<button class="${cls}" data-letter="${letter}" ${state.examSubmitted ? 'disabled' : ''}>${escapeHtml(optText)}</button>`;
+      optsHtml += `<button class="${cls}" data-orig-letter="${item.origLetter}" ${state.examSubmitted ? 'disabled' : ''}>${escapeHtml(item.text)}</button>`;
     });
     optsHtml += '</div>';
 
@@ -856,7 +916,7 @@ function renderExam() {
       const ok = chosen === q.answer;
       expHtml = `
         <div class="explanation-box ${ok ? 'correct-box' : 'wrong-box'}">
-          <div class="explanation-title">${ok ? '✅ Đúng (+0,25đ)' : `❌ Sai — Đáp án đúng: ${q.answer}`}</div>
+          <div class="explanation-title">${ok ? '✅ Đúng (+0,25đ)' : `❌ Sai — Đáp án đúng: ${correctDisplayLetter}`}</div>
           <div class="explanation-body">${escapeHtml(q.explanation)}</div>
         </div>
       `;
@@ -877,7 +937,7 @@ function renderExam() {
     if (!state.examSubmitted) {
       card.querySelectorAll('.mcq-opt').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.examMcq[idx] = btn.dataset.letter;
+          state.examMcq[idx] = btn.dataset.origLetter;
           card.querySelectorAll('.mcq-opt').forEach(b => b.classList.toggle('selected', b === btn));
           renderExamNav();
         });
@@ -1215,6 +1275,7 @@ function submitExam() {
     shortFull,
     shortScore,
     mcqIds: state.exam.mcq.map(q => q.id),
+    mcqOrders: state.exam.mcqOrders || state.exam.mcq.map(() => [0, 1, 2, 3]),
     tfIds: state.exam.tf.map(q => q.id),
     shortIds: state.exam.short.map(q => q.id),
     examMcq: JSON.parse(JSON.stringify(state.examMcq)),
@@ -1250,6 +1311,7 @@ function reviewExamFromHistory(recordId) {
 
   state.exam = {
     mcq: record.mcqIds.map(id => mcqMap.get(id)).filter(Boolean),
+    mcqOrders: record.mcqOrders || record.mcqIds.map(() => [0, 1, 2, 3]),
     tf: record.tfIds.map(id => tfMap.get(id)).filter(Boolean),
     short: record.shortIds.map(id => shortMap.get(id)).filter(Boolean)
   };
