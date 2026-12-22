@@ -145,6 +145,12 @@ function checkShortPart(userVal, part) {
   return false;
 }
 
+// Thang điểm Đúng/Sai theo quy chuẩn Bộ GD&ĐT: 1 ý = 0,1đ; 2 ý = 0,25đ; 3 ý = 0,5đ; 4 ý = 1,0đ
+function getTfQuestionScore(rightCount) {
+  const scores = [0, 0.1, 0.25, 0.5, 1.0];
+  return scores[Math.max(0, Math.min(4, rightCount))] || 0;
+}
+
 function renderBadges(topicKey, levelKey) {
   const t = TOPICS[topicKey];
   const l = levelKey ? LEVELS[levelKey] : null;
@@ -653,13 +659,14 @@ function buildPracticeTfCard(q) {
     `;
   } else {
     const rightCount = q.statements.filter(st => userAns[st.key] === st.answer).length;
+    const pts = getTfQuestionScore(rightCount).toFixed(2).replace('.', ',');
     const expItems = q.statements.map(st => {
       const isRight = userAns[st.key] === st.answer;
       return `<li><strong>${st.key}) ${isRight ? '✅' : '❌'}</strong> ${escapeHtml(st.explanation)}</li>`;
     }).join('');
     footerHtml = `
       <div class="explanation-box ${rightCount === 4 ? 'correct-box' : ''}">
-        <div class="explanation-title">Kết quả: Đúng ${rightCount}/4 ý</div>
+        <div class="explanation-title">Kết quả: Đúng ${rightCount}/4 ý (+${pts}đ)</div>
         <ul class="tf-exp-list">${expItems}</ul>
       </div>
     `;
@@ -1001,7 +1008,7 @@ function renderExam() {
     let expHtml = '';
     if (state.examSubmitted) {
       const rightCount = q.statements.filter(st => userAns[st.key] === st.answer).length;
-      const pts = (rightCount * 0.25).toFixed(2).replace('.', ',');
+      const pts = getTfQuestionScore(rightCount).toFixed(2).replace('.', ',');
       const items = q.statements.map(st => {
         const ok = userAns[st.key] === st.answer;
         return `<li><strong>${st.key}) ${ok ? '✅' : '❌'}</strong> ${escapeHtml(st.explanation)}</li>`;
@@ -1244,15 +1251,18 @@ function submitExam() {
   });
   const mcqScore = mcqCorrect * 0.25;
 
-  // Grade Part II (8 * 0.25 = 2.0)
+  // Grade Part II theo thang điểm Bộ GD&ĐT (1 ý: 0,1đ; 2 ý: 0,25đ; 3 ý: 0,5đ; 4 ý: 1,0đ)
   let tfCorrect = 0;
+  let tfScore = 0;
   state.exam.tf.forEach((q, idx) => {
     const ans = state.examTf[idx] || {};
+    let rightInQ = 0;
     q.statements.forEach(st => {
-      if (ans[st.key] === st.answer) tfCorrect++;
+      if (ans[st.key] === st.answer) rightInQ++;
     });
+    tfCorrect += rightInQ;
+    tfScore += getTfQuestionScore(rightInQ);
   });
-  const tfScore = tfCorrect * 0.25;
 
   // Grade Part III (4 * 0.5 = 2.0)
   let shortScore = 0;
